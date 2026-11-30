@@ -3,8 +3,9 @@ from dataclasses import replace
 from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QFormLayout,QTabWidget,
-    QCheckBox,QComboBox,QLineEdit,QSpinBox,QLabel,QPushButton,QPlainTextEdit,QProgressBar,
+    QCheckBox,QLineEdit,QSpinBox,QLabel,QPushButton,QPlainTextEdit,QProgressBar,
     QFileDialog,QMessageBox)
+from ui.controls import WheelSafeComboBox as QComboBox
 from core.config import LANGUAGE_LABELS
 from core.local_assets import MODEL_BYTES,RUNTIME_BYTES,MODEL_FILE,ASSET_ROOT,managed_paths
 from core.tutor import examples

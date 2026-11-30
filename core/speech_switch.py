@@ -7,15 +7,17 @@ class SpeechSwitchWorker(QThread):
         super().__init__();self.engine=engine;self.config=replace(config);self.error=None;self.backend='';self.note=''
     def run(self):
         try:
-            self.engine.configure(self.config);self.engine.ensure_loaded(cancelled=self.isInterruptionRequested)
+            from core.speech_profiles import effective_config
+            candidate,_=effective_config(self.config,strict=True)
+            self.engine.configure(candidate);self.engine.ensure_loaded(cancelled=self.isInterruptionRequested)
             if self.isInterruptionRequested():raise InterruptedError('Speech switch cancelled')
             from core.benchmark import fixture
             audio,_=fixture()
-            self.engine.configure(replace(self.config,source_language='en'))
+            self.engine.configure(replace(candidate,source_language='en'))
             text,_=self.engine._transcribe(audio,'transcribe')
             if not text.strip():raise RuntimeError('The speech model produced no transcript for the setup sample.')
             if self.isInterruptionRequested():raise InterruptedError('Speech switch cancelled')
-            self.engine.configure(self.config)
+            self.engine.configure(candidate)
             self.backend=getattr(self.engine,'active_backend','');self.note=getattr(self.engine,'processing_note','')
         except Exception as exc:
             self.error=str(exc);self.engine.close()

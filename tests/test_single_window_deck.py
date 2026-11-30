@@ -22,13 +22,19 @@ class SingleWindowDeckTests(unittest.TestCase):
     def tearDown(self):
         self.panel.mark_quitting();self.panel.close();self.panel.deleteLater();QTest.qWait(5);self.env.stop();self.temp.cleanup()
     def open(self):
-        self.panel._nav_deck.click();QTest.qWait(15);return self.panel._deck_page
+        self.panel._nav_deck.click();QTest.qWait(15);deck=self.panel._deck_page;deck.tabs.setCurrentWidget(deck.cards_page);QTest.qWait(5);return deck
 
     def test_sidebar_reuses_inline_page_and_does_not_toggle_recording(self):
         self.panel.set_subtitles_on(True);initial=self.panel.size();deck=self.open()
         self.assertFalse(deck.isWindow());self.assertFalse(deck.editor.isWindow());self.assertIs(deck.editor.window(),self.panel)
         self.assertEqual(self.panel._pages.count(),2);self.assertEqual(self.signals,[]);self.assertEqual(self.panel.size(),initial)
         self.assertTrue(self.panel._toggle.isChecked());self.assertTrue(self.panel._nav_deck.isChecked())
+        self.assertIsNone(deck.start)
+        self.assertFalse(deck.tabs.isTabVisible(deck.tabs.indexOf(deck.practice_page)))
+        self.panel._nav_practice.click()
+        self.assertIs(deck.tabs.currentWidget(), deck.practice_page)
+        self.panel._nav_deck.click()
+        self.assertFalse(deck.tabs.isTabVisible(deck.tabs.indexOf(deck.practice_page)))
         for _ in range(3):self.panel._nav_conversation.click();self.panel._nav_deck.click()
         self.assertIs(self.panel._deck_page,deck);self.assertEqual(self.panel._pages.count(),2)
         self.assertFalse(any(w.isVisible() and isinstance(w,QDialog) and w.windowTitle() in ('Learning deck','Learning card') for w in APP.topLevelWidgets()))
@@ -37,11 +43,11 @@ class SingleWindowDeckTests(unittest.TestCase):
         deck=self.open();deck.search.setText('Hello');deck.notes.setPlainText('Unsaved reminder')
         self.panel._nav_conversation.click();self.panel._nav_deck.click()
         self.assertEqual(deck.search.text(),'Hello');self.assertEqual(deck.notes.toPlainText(),'Unsaved reminder')
-        deck.search.clear();deck.start_review();deck.tabs.setCurrentIndex(1);deck.reveal_answer()
-        self.panel._nav_conversation.click();self.panel._nav_deck.click()
-        self.assertEqual(deck.tabs.currentIndex(),1);self.assertTrue(deck.revealed);self.assertFalse(deck.answer.isHidden())
+        deck.search.clear();deck.start_review();deck.tabs.setCurrentWidget(deck.practice_page);deck.reveal_answer()
+        self.panel._nav_conversation.click();self.panel._nav_practice.click()
+        self.assertIs(deck.tabs.currentWidget(),deck.practice_page);self.assertTrue(deck.revealed);self.assertFalse(deck.answer.isHidden())
         deck.skip_card();position=deck.index
-        self.panel._nav_conversation.click();self.panel._nav_deck.click();self.assertEqual(deck.index,position)
+        self.panel._nav_conversation.click();self.panel._nav_practice.click();self.assertEqual(deck.index,position)
 
     def test_compact_back_and_wide_split_use_the_same_card_widget(self):
         deck=self.open();self.assertFalse(deck.browser.isHidden());self.assertFalse(deck.editor.isHidden())

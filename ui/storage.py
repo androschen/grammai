@@ -5,7 +5,8 @@ from pathlib import Path
 from PySide6.QtCore import QObject,QRunnable,QThreadPool,Signal,Slot,QTimer,QUrl,Qt,QRectF
 from PySide6.QtGui import QDesktopServices,QPainter,QColor,QPainterPath
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QMessageBox,
-    QComboBox,QFrame,QDialog,QFileDialog,QCheckBox)
+    QFrame,QDialog,QFileDialog,QCheckBox)
+from ui.controls import WheelSafeComboBox as QComboBox
 from core.preferences import data_dir,write_json
 from core.phrasebook import Phrasebook
 from ui.icons import icon_button,set_button_icon

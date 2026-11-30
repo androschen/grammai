@@ -1,10 +1,11 @@
 """Organized settings with explicit model changes and live noise-gate preview."""
 from dataclasses import fields, replace
 from pathlib import Path
-from PySide6.QtCore import Qt, Slot, Signal, QSignalBlocker
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox,
+from PySide6.QtCore import Qt, Slot, Signal, QSignalBlocker, QTime
+from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox,
     QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QScrollArea, QStackedWidget, QFrame, QSpinBox, QDoubleSpinBox, QTabWidget, QVBoxLayout, QWidget, QListWidget, QSizePolicy)
+from ui.controls import WheelSafeComboBox as QComboBox
 from audio.capture import list_audio_sources
 from core.config import AppConfig, TargetLanguage, QualityMode, LANGUAGE_LABELS, SOURCE_LANGUAGE_LABELS, QUALITY_LABELS
 from core.events import EventBus
@@ -53,6 +54,9 @@ class SettingsContent:
         self.tabs.currentChanged.connect(lambda index:self.storage.set_active(index==4 and (not self.embedded or self._active)))
         self.tabs.setCurrentIndex(page)
         self._analysis_page()
+        from ui.reminders import ReminderSettings
+        self.reminders=ReminderSettings(config,events,self)
+        self._page("Learning").addWidget(self.reminders)
         for index in range(self.tabs.count()):self.categories.addItem(self.tabs.tabText(index))
         self.categories.currentRowChanged.connect(self.tabs.setCurrentIndex)
         self.tabs.currentChanged.connect(self.categories.setCurrentRow)
@@ -73,6 +77,7 @@ class SettingsContent:
             buttons.accepted.connect(self.accept);buttons.rejected.connect(self.reject)
             buttons.button(QDialogButtonBox.StandardButton.Apply).clicked.connect(self.apply);layout.addWidget(buttons)
         self._load_values()
+        self._speech_profiles.changed.connect(self._describe_preset)
         self._pending_switch=None
         events.speech_switch_finished.connect(self._speech_switch_finished)
         events.metrics_changed.connect(self._model_metrics)
@@ -278,6 +283,8 @@ class SettingsContent:
         for text,value in [('Automatic','auto'),('CPU only','cpu'),('GPU preferred','gpu'),('Keep current setup','legacy')]:self._processing.addItem(text,value)
         from ui.speech_models import SpeechModelCombo
         self._speech_choice=SpeechModelCombo(self._config)
+        from ui.speech_profiles import SpeechProfilesWidget
+        self._speech_profiles=SpeechProfilesWidget(self._config,self._speech_choice)
         self._learning_choice=QComboBox();self._learning_choice.addItem('Current / custom model','external');self._learning_choice.addItem('Qwen3 4B · shared local AI','qwen')
         form.addRow('Processing',self._processing)
         form.setVerticalSpacing(12);form.setHorizontalSpacing(14)
@@ -334,6 +341,7 @@ class SettingsContent:
                 self.translation_task=TaskWidget(self._events,self);self.translation_task.task_footer(body);self.translation_task.hide()
                 self._translation_running=QLabel('No translation output this session');self._translation_running.setObjectName('hint');self._translation_running.setWordWrap(True);body.addWidget(self._translation_running)
             if key=='speech':
+                body.addWidget(self._speech_profiles)
                 from ui.model_setup import TaskWidget
                 from ui.icons import set_button_icon
                 self.speech_download=QPushButton('Download');set_button_icon(self.speech_download,'download');self.speech_download.setAccessibleName('Download selected speech model');self.speech_download.clicked.connect(self._download_speech)
@@ -425,7 +433,7 @@ class SettingsContent:
         layout.addWidget(self._retry)
 
     def _models_inventory_changed(self):
-        self._speech_choice.refresh();self._describe_preset()
+        self._speech_choice.refresh();self._speech_profiles.refresh();self._describe_preset()
 
     def _storage_models(self):
         self.tabs.setCurrentIndex(3);self._show_components(True)
@@ -433,7 +441,7 @@ class SettingsContent:
     def _show_components(self,opened):
         self.component_stack.setCurrentIndex(1 if opened else 0)
         if opened:self.component_manager.refresh()
-        else:self._speech_choice.refresh();self._describe_preset()
+        else:self._speech_choice.refresh();self._speech_profiles.refresh();self._describe_preset()
 
     def _open_setup_assistant(self):
         from ui.model_setup import SetupDialog
@@ -462,7 +470,11 @@ class SettingsContent:
         from core.speech_models import components,paths
         from core.components import catalog
         key=self._speech_choice.currentData();found=paths(key,self._config);missing=[item for item in components(key) if not found.get(item)]
-        self.speech_download.setVisible(bool(missing));self.speech_download.setEnabled(not self.speech_task.job)
+        self.speech_download.setVisible(bool(missing) and not self._speech_profiles.enabled.isChecked());self.speech_download.setEnabled(not self.speech_task.job)
+        if self._speech_profiles.enabled.isChecked():
+            self._role_detail['speech'].hide()
+            return
+        self._role_detail['speech'].show()
         if missing:
             from core.components import ComponentManager
             partial=key=='speech-cpu' and ComponentManager().availability(key)=='incomplete'
@@ -563,6 +575,8 @@ class SettingsContent:
 
     def _load_values(self):
         c = self._config
+        self.reminders.load(c)
+        self._speech_profiles.load(c)
         from core.model_info import refinement_enabled
         self._refinement.setChecked(refinement_enabled(c));self._refinement_destination.setCurrentIndex(max(0,self._refinement_destination.findData(c.refinement_destination)))
         for control,value in ((self._processing,c.processing_mode),(self._speech_choice,c.speech_model_id),(self._learning_choice,c.learning_model_id)):
@@ -708,10 +722,12 @@ class SettingsContent:
         c.quality_mode = QualityMode(self._quality.currentData())
         c.backend = self._backend.currentData()
         c.processing_mode=self._processing.currentData();c.speech_model_id=self._speech_choice.currentData();c.learning_model_id=self._learning_choice.currentData()
+        self._speech_profiles.apply_to(c)
         c.apply_quality()
         c.cpu_threads, c.translation_threads = self._threads.value(),self._mt_threads.value()
         c.vulkan_executable,c.vulkan_model = self._exe.text().strip(),self._gpu_model.text().strip()
         c.saved_audio_limit_mb=self.storage.audio_limit.currentData() or 250
+        self.reminders.apply_to(c)
         self.appearance.apply_to(c)
         self.analysis_settings.apply_to(c)
         from core.components import resolve
@@ -731,6 +747,8 @@ class SettingsContent:
             if validate:c=configure(c,c.speech_model_id)
             else:c.backend='qwen-asr' if c.speech_model_id=='speech-qwen' else 'vulkan'
         if validate:
+            from core.speech_profiles import validate_profiles
+            validate_profiles(c)
             from core.setup import validate_selection
             validate_selection(c)
         if validate and c.backend == 'vulkan' and (not Path(c.vulkan_executable).is_file() or not Path(c.vulkan_model).is_file()):
@@ -744,8 +762,8 @@ class SettingsContent:
             self._feedback.setText(str(exc))
             self.tabs.setCurrentIndex(5 if any(word in str(exc).lower() for word in ('analysis','glossary','https','online')) else 3)
             return False
-        from core.speech_models import speech_key
-        if self._events.property('speech_switch_available') and speech_key(c)!=speech_key(self._config):
+        from core.speech_profiles import runtime_key
+        if self._events.property('speech_switch_available') and runtime_key(c)!=runtime_key(self._config):
             from uuid import uuid4
             if self._pending_switch:return False
             self._pending_switch=uuid4().hex;self.tabs.setEnabled(False)
@@ -797,6 +815,7 @@ class SettingsContent:
             self._bench_status.setText('Finished. Results are separate from live-session measurements.')
 
     def dispose(self):
+        self.reminders.dispose()
         if self._disposed:return
         self._disposed=True
         self.appearance.restore()
@@ -839,9 +858,10 @@ class SettingsPage(SettingsContent,QWidget):
         self._update_save_state()
 
     def _watch_settings_changes(self):
-        from PySide6.QtWidgets import QAbstractButton,QAbstractSlider,QPlainTextEdit,QTextEdit
+        from PySide6.QtWidgets import QAbstractButton,QAbstractSlider,QPlainTextEdit,QTextEdit,QTimeEdit
         for control in self.findChildren(QWidget):
-            if isinstance(control,QComboBox):signal=control.currentIndexChanged
+            if isinstance(control,QTimeEdit):signal=control.timeChanged
+            elif isinstance(control,QComboBox):signal=control.currentIndexChanged
             elif isinstance(control,(QSpinBox,QDoubleSpinBox,QAbstractSlider)):signal=control.valueChanged
             elif isinstance(control,(QLineEdit,QPlainTextEdit,QTextEdit)):signal=control.textChanged
             elif isinstance(control,QAbstractButton):
@@ -875,6 +895,8 @@ class SettingsPage(SettingsContent,QWidget):
             if merged.speech_model_id in ('speech-turbo','speech-large','speech-qwen','speech-cpu'):merged=configure(merged,merged.speech_model_id)
             from core.setup import validate_selection
             validate_selection(merged)
+            from core.speech_profiles import validate_profiles
+            validate_profiles(merged)
         if validate and merged.backend=='vulkan' and (not Path(merged.vulkan_executable).is_file() or not Path(merged.vulkan_model).is_file()):
             raise ValueError('Choose existing GPU speech files in Models, or choose CPU.')
         return merged

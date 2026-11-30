@@ -3,7 +3,8 @@ from difflib import SequenceMatcher
 from html import escape
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QFrame,QLabel,
-    QPushButton,QPlainTextEdit,QComboBox,QTabWidget,QScrollArea,QTextBrowser,QCheckBox,QSizePolicy)
+    QPushButton,QPlainTextEdit,QTabWidget,QScrollArea,QTextBrowser,QCheckBox,QSizePolicy)
+from ui.controls import WheelSafeComboBox as QComboBox
 from core.config import LANGUAGE_LABELS
 from ui.copyable_text import CopyableLabel
 

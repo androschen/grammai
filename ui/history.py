@@ -5,10 +5,10 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, Signal, QTimer, QEvent
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
+    QApplication,
     QFrame,
     QCheckBox,
     QLineEdit,
-    QComboBox,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from ui.controls import WheelSafeComboBox as QComboBox
 
 from core.events import SubtitleUpdate
 from core.revisions import revision_label
@@ -150,7 +151,8 @@ class HistoryCard(QFrame):
         badge=source_language_badge(update.source_language);badge.setFixedWidth(28);badge.setToolTip(badge.toolTip()+' · '+update.created_at.strftime('%H:%M:%S'));layout.addWidget(badge,0,Qt.AlignmentFlag.AlignTop)
         column=QVBoxLayout();column.setContentsMargins(0,0,0,0);column.setSpacing(3)
         def label(text,name,original=False,destination=None):
-            value=CopyableLabel(text,self);value.setObjectName(name);value.setWordWrap(True);value.setTextFormat(Qt.TextFormat.PlainText)
+            value=TranscriptLabel(text,self);value.setObjectName(name);value.setWordWrap(True);value.setTextFormat(Qt.TextFormat.PlainText)
+            value.open_requested.connect(lambda:self.study_requested.emit(self.subtitle))
             value.explain_handler=lambda phrase:self.explain_requested.emit({'update':self.subtitle,'phrase':phrase,'sentence':text,'language':update.source_language if original else update.target_language,'text_role':'original' if original else 'translation'})
             (destination if destination is not None else column).addWidget(value);return value
         label(update.native_text,'originalSpeech',True)
@@ -164,6 +166,23 @@ class HistoryCard(QFrame):
         elif update.translation_status=='unavailable':label('Translation unavailable','hint')
         layout.addLayout(column,1)
         self.details_button=icon_button('chevron','Understand this sentence',self);self.details_button.clicked.connect(lambda:self.study_requested.emit(self.subtitle));layout.addWidget(self.details_button,0,Qt.AlignmentFlag.AlignTop)
+
+
+class TranscriptLabel(CopyableLabel):
+    open_requested = Signal()
+
+    def mousePressEvent(self, event):
+        self._press = event.position() if event.button() == Qt.MouseButton.LeftButton else None
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        press = getattr(self, '_press', None)
+        self._press = None
+        super().mouseReleaseEvent(event)
+        if (event.button() == Qt.MouseButton.LeftButton and press is not None
+                and (event.position() - press).manhattanLength() < QApplication.startDragDistance()
+                and self.rect().contains(event.position().toPoint()) and not self.hasSelectedText()):
+            self.open_requested.emit()
 
 
 class HistoryPanel(QWidget):
@@ -194,6 +213,10 @@ class HistoryPanel(QWidget):
         self._follow = QCheckBox("Auto-scroll")
         self._follow.setChecked(True)
         top.addWidget(self._follow)
+        self._jump_live = QPushButton('Jump to live')
+        self._jump_live.clicked.connect(lambda: self._follow.setChecked(True))
+        self._jump_live.hide()
+        top.addWidget(self._jump_live)
         top.addWidget(self._count)
         self._filter_toggle=icon_button("search","Search and filter history",self);self._filter_toggle.setCheckable(True);top.addWidget(self._filter_toggle)
         top.addWidget(clear)
@@ -272,7 +295,11 @@ class HistoryPanel(QWidget):
         if bar.value()!=self._user_scroll_before and bar.value()<bar.maximum()-4:self._follow.setChecked(False)
         else:self._schedule_follow()
 
+    def pause_follow(self):
+        self._follow.setChecked(False)
+
     def _follow_changed(self,enabled):
+        self._jump_live.setVisible(not enabled)
         self._follow.setToolTip("Follow new sentences" if enabled else "Reading older sentences. Check Auto-scroll to follow again.")
         if enabled:
             self._user_scroll_active=False;self._scroll_bottom()

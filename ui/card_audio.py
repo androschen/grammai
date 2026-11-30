@@ -1,6 +1,7 @@
 """Shared compact original-sentence audio controls for saves, reading and Practice."""
 from PySide6.QtCore import Qt,Signal,QThreadPool
-from PySide6.QtWidgets import QWidget,QVBoxLayout,QHBoxLayout,QLabel,QComboBox,QProgressBar
+from PySide6.QtWidgets import QWidget,QVBoxLayout,QHBoxLayout,QLabel,QProgressBar
+from ui.controls import WheelSafeComboBox as QComboBox
 from ui.controls import ToggleSwitch
 from ui.icons import icon_button,set_button_icon
 from audio.library import AudioLibrary
@@ -90,6 +91,7 @@ class SaveAudioWidget(QWidget):
 
     def bind(self,store,key,config,original_text='',language='',events=None):
         self._generation+=1;self.library=AudioLibrary(config.saved_audio_limit_mb)
+        self.saved_metadata=None
         self.audio=store.get(key) if store is not None and key else None
         self.rate=getattr(store,'sample_rate',16000);self.original_text=original_text;self.language=language
         if self.preview is not None:
@@ -102,8 +104,19 @@ class SaveAudioWidget(QWidget):
             self.hint.setText(f'Original sentence · {duration:.1f}s · about {max(1,round(duration*3))} KB compressed. Saved locally with this card.')
         else:self.hint.setText('Original clip expired · you can still save this card without audio.')
 
+    def bind_saved(self,metadata,config,events=None):
+        self.bind(None,'',config,events=events)
+        if metadata and AudioLibrary().available({'audio':metadata}):
+            self.saved_metadata=dict(metadata);self.include.setEnabled(True);self.include.setChecked(True)
+            self.hint.setText('Original sentence recording is reused; no extra audio copy.')
+            self.preview.bind({'audio':metadata})
+
     def commit(self,persist,finished):
         if self.busy:return
+        if getattr(self,'saved_metadata',None) and self.include.isChecked():
+            try:persist(dict(self.saved_metadata));finished(None)
+            except (ValueError,OSError) as exc:finished(str(exc))
+            return
         if self.audio is None or not self.include.isChecked():
             try:persist(None);finished(None)
             except (ValueError,OSError) as exc:finished(str(exc))
@@ -132,4 +145,4 @@ class SaveAudioWidget(QWidget):
 
     def cancel_pending(self,*args):
         if self.preview is not None:self.preview.stop();self.preview._preview_audio=None
-        self._generation+=1;self.audio=None
+        self._generation+=1;self.audio=None;self.saved_metadata=None

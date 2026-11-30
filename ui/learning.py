@@ -1,7 +1,8 @@
 """On-demand sentence study and reviewed cards with optional original audio."""
 from PySide6.QtCore import Qt,Slot
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,
-    QPlainTextEdit,QComboBox,QFormLayout,QDialogButtonBox,QListWidget,QMessageBox,QTabWidget,QWidget,QScrollArea)
+    QPlainTextEdit,QFormLayout,QDialogButtonBox,QListWidget,QMessageBox,QTabWidget,QWidget,QScrollArea)
+from ui.controls import WheelSafeComboBox as QComboBox
 from core.config import LANGUAGE_LABELS
 from ui.theme import style_for
 from core.revisions import revision_label

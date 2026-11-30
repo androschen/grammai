@@ -28,6 +28,8 @@ class ReviewWorker(QThread):
                 from ml.whisper_engine import WhisperEngine
                 from ml.transcript import trim_overlap
                 config=replace(self.config,source_language=source,beam_size=max(5,self.config.beam_size))
+                from core.speech_profiles import effective_config
+                config,_=effective_config(config)
                 engine=WhisperEngine(config)
                 engine.ensure_loaded()
                 native,_=engine._transcribe(audio,task='transcribe')

@@ -101,7 +101,8 @@ class DeckCardContent:
         self.saved_at.setText(label);self.saved_at.setToolTip(tooltip);self.saved_at.setVisible(bool(item))
 
     def show_context(self,item):
-        generated=item.get('card_type')=='reply'
+        generated=item.get('card_type') in ('reply','practice_sentence') or item.get('example_role')=='generated'
+        self.generated_badge.setText('AI practice example' if item.get('card_type')=='practice_sentence' or item.get('example_role')=='generated' else 'AI-generated reply')
         self.generated_badge.setVisible(generated)
         self.update_saved_time(item)
         self.audio.bind(item)
@@ -120,9 +121,13 @@ class DeckCardContent:
             if large:value.setObjectName('learningExample')
             box.addWidget(value)
             return value
-        original=item.get('reply_question') if generated else (item.get('original_speech') if item.get('example_role')=='translation' else item.get('example_sentence'))
+        original=((item.get('example_sentence') or item.get('native_text','')) if item.get('card_type')=='practice_sentence' or item.get('example_role')=='generated' else item.get('reply_question')) if generated else (item.get('original_speech') if item.get('example_role')=='translation' else item.get('example_sentence'))
         original=original or (item.get('native_text','') if item.get('example_role')!='translation' else '')
-        add(self.details,'In response to' if generated else 'From your conversation',original,True)
+        if item.get('source_kind')=='pasted':
+            source_label='Pasted text'
+        else:
+            source_label='Generated practice example' if item.get('card_type')=='practice_sentence' or item.get('example_role')=='generated' else 'In response to' if generated else 'From your conversation'
+        add(self.details,source_label,original,True)
         if original:
             from ml.phonetics import phonetics_auto
             add(self.details,'',phonetics_auto(original))
@@ -132,6 +137,7 @@ class DeckCardContent:
         if item.get('example_translation') and item['example_translation']!=sentence_meaning:
             add(self.extra_details,'Live translation',item['example_translation'])
         add(self.extra_details,'Usage',' · '.join(x for x in (item.get('usage',''),item.get('usage_note','')) if x))
+        add(self.extra_details,'Context you added',item.get('study_context',''))
         add(self.extra_details,'Earlier original dialogue','\n'.join(x.get('text','') for x in item.get('conversation_context',[]) if isinstance(x,dict)))
         add(self.extra_details,'Uncertainty',item.get('uncertainty',''))
         self.provenance.setVisible(self.details.count()>0);self.extra.setVisible(self.extra_details.count()>0)

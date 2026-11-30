@@ -34,6 +34,8 @@ class InferenceWorker(QThread):
         self.accepting_audio = False
         self.stop_requested = False
         self.pause_requested = Event()
+        self.boundary_stop = Event()
+        self.profile_note = ''
 
     def run(self) -> None:
         try:
@@ -47,6 +49,13 @@ class InferenceWorker(QThread):
         # Only this worker accesses the engine; the controller serializes replacements.
         if hasattr(getattr(self.engine,'_translator',None),'cancelled'):
             self.engine._translator.cancelled=self.isInterruptionRequested
+        from core.speech_profiles import effective_config
+        try:
+            self.config, profile_note = effective_config(self.config)
+            if profile_note:self.events.status_changed.emit(profile_note)
+        except (ValueError, OSError) as exc:
+            self.events.status_changed.emit('Language model unavailable: '+str(exc)+'. Open Models to choose an installed model.');return
+        self.profile_note=profile_note
         self.engine.configure(self.config)
         try:
             self.events.status_changed.emit(f"Loading speech model ({self.config.speech_model_id if self.config.speech_model_id!='external' else self.config.model_size})…")
@@ -79,7 +88,10 @@ class InferenceWorker(QThread):
         was_paused=False
         previous_sequence = None
         while not self.isInterruptionRequested():
+            if self.boundary_stop.is_set() and not segmenter.parts:
+                return
             if self.pause_requested.is_set():
+                if self.boundary_stop.is_set():return
                 was_paused=True
                 self.msleep(50)
                 continue
@@ -138,12 +150,17 @@ class InferenceWorker(QThread):
                     continue
                 if update is not None:
                     self.subtitle.emit(update,audio,captured_at)
+                if self.boundary_stop.is_set():return
                 self.events.status_changed.emit("Translation unavailable — Retry models" if update and update.translation_status == "unavailable" else "Listening for speech")
             except Exception as exc:
                 if self.isInterruptionRequested():
                     return
                 self.events.status_changed.emit(f"Inference failed: {exc}. Use Retry models.")
                 return
+
+    def stop_at_boundary(self):
+        self.stop_requested = True
+        self.boundary_stop.set()
 
     def stop(self) -> None:
         self.stop_requested = True
@@ -197,7 +214,12 @@ class TranslationPipeline(QObject):
         self._switch_pending=replace(request['config']);self._switch_request=request
         self._events.setProperty('speech_switch_busy',True)
         self._events.status_changed.emit('Checking selected speech model…')
-        if self._worker:self._worker.stop()
+        if self._worker:self._stop_at_boundary()
+
+    def _stop_at_boundary(self):
+        method=getattr(type(self._worker),'stop_at_boundary',None)
+        if callable(method):method(self._worker)
+        else:self._worker.stop()
 
     def _finish_speech_switch(self):
         worker=self._switch;request=self._switch_request;self._switch=None;self._switch_request=None
@@ -235,7 +257,7 @@ class TranslationPipeline(QObject):
 
     @property
     def processing_note(self):
-        return getattr(self._engine,'processing_note','') if self.running else ''
+        return (' · '.join(filter(None,(getattr(self._worker,'profile_note',''),getattr(self._engine,'processing_note',''))))) if self.running else ''
 
     @property
     def active_model(self):
@@ -384,7 +406,7 @@ class TranslationPipeline(QObject):
             self.restart_capture()
         elif (old.source_language, old.target_language, old.inference_key) != (state.source_language, state.target_language, state.inference_key):
             if self._worker:
-                self._worker.stop()
+                self._stop_at_boundary()
 
     def retry(self):
         self._retry_pending = True
@@ -410,7 +432,7 @@ class TranslationPipeline(QObject):
 
     @Slot(object,object,float)
     def _publish(self, update,audio,captured_at):
-        if self.sender() is self._worker and self._want_inference and not self._worker.stop_requested:
+        if self.sender() is self._worker and self._want_inference and (not self._worker.stop_requested or (getattr(self._worker,'boundary_stop',None) is not None and self._worker.boundary_stop.is_set())):
             key=self.replays.add(update.uid,audio,captured_at-len(audio)/self._config.sample_rate)
             if update.translation_model and update.translation_status!='unavailable':
                 self._events.setProperty('last_translation_info',{'model':update.translation_model,'backend':update.translation_backend,'fallback':update.translation_fallback,'status':update.translation_status})

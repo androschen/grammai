@@ -123,6 +123,7 @@ class ModularSetupTests(unittest.TestCase):
 
     def pointer_click(self,window,control):
         from PySide6.QtCore import Qt
+        window.tabs.widget(3).ensureWidgetVisible(control);QTest.qWait(10)
         point=control.mapTo(window,control.rect().center())
         self.assertTrue(control.isVisible());self.assertIs(window.childAt(point),control,
             'Another widget intercepts input intended for '+control.metaObject().className())

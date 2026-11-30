@@ -9,12 +9,15 @@ from ml.local_analysis import LocalAnalysisRuntime
 
 
 class AnalysisWorker(QThread):
+    audio_level = Signal(int)
     result = Signal(object)
     progress = Signal(str)
     download_progress = Signal(str, int)
 
     def __init__(self, config, payload, runtime, operation='analyze', parent=None):
         super().__init__(parent)
+        from threading import Event
+        self.record_stop = Event()
         self.config,self.payload,self.runtime,self.operation=replace(config),payload,runtime,operation
 
     def run(self):
@@ -33,6 +36,21 @@ class AnalysisWorker(QThread):
             elif self.operation=='explain':
                 from ml.phrase_explanation import explain
                 value=explain(self.config,self.payload,self.runtime,self.progress.emit,self.isInterruptionRequested)
+            elif self.operation=='practice_transcribe':
+                from ml.speaking_practice import transcribe_reply
+                value=transcribe_reply(self.config,self.payload['language'],self.isInterruptionRequested,self.progress.emit,self.record_stop,self.audio_level.emit)
+            elif self.operation=='practice_feedback':
+                from ml.speaking_practice import reply_feedback
+                value=reply_feedback(self.config,self.payload,self.runtime,self.isInterruptionRequested,self.progress.emit)
+            elif self.operation=='practice_prompt':
+                from ml.speaking_practice import practice_prompt
+                value=practice_prompt(self.config,self.payload,self.runtime,self.isInterruptionRequested,self.progress.emit)
+            elif self.operation=='categorize':
+                from ml.card_categories import categorize
+                value=categorize(self.config,self.payload,self.runtime,self.progress.emit,self.isInterruptionRequested)
+            elif self.operation=='sentences':
+                from ml.sentence_generation import generate
+                value=generate(self.config,self.payload,self.runtime,self.progress.emit,self.isInterruptionRequested)
             elif self.operation=='reply':
                 from ml.reply_suggestions import suggest_replies
                 value=suggest_replies(self.config,self.payload,self.runtime,self.progress.emit,self.isInterruptionRequested)
@@ -55,18 +73,22 @@ class AnalysisWorker(QThread):
         except Exception as exc:
             value={'error':str(exc)}
         if self.isInterruptionRequested():
-            if self.operation in ('load','compare','refine','explain','reply') or (self.config.analysis_provider=='local' and self.operation=='analyze'):
+            if self.operation in ('load','compare','refine','explain','reply','sentences','categorize','practice_feedback','practice_prompt') or (self.config.analysis_provider=='local' and self.operation=='analyze'):
                 self.runtime.close()
         else:
             self.result.emit(value)
 
 
 class AnalysisService(QObject):
+    speaking_level=Signal(int)
+    speaking_completed=Signal(str,object)
     completed=Signal(str,object)
     comparison_completed=Signal(str,object)
     translation_completed=Signal(str,object)
     phrase_completed=Signal(str,object)
     replies_completed=Signal(str,object)
+    sentences_completed=Signal(str,object)
+    categories_completed=Signal(str,object)
     idle=Signal()
     status_changed=Signal(str)
     progress_changed=Signal(str,int)
@@ -158,6 +180,30 @@ class AnalysisService(QObject):
         self._start(replace(config,analysis_provider='local'),payload,'reply',token,key)
         return True
 
+    def prepare_sentences(self,token,config,payload):
+        if self.busy or self.closing or self._components_busy() or (self.events and any(self.events.property(p) for p in ('review_busy','local_translation_owned','benchmark_busy'))):return False
+        from ml.sentence_generation import generation_input
+        payload=generation_input(payload);self.token=token
+        self._start(replace(config,analysis_provider='local'),payload,'sentences',token)
+        return True
+
+    def speaking(self, token, config, payload, *, record=False, prompt=False):
+        if self.busy or self.closing or self._components_busy():
+            return False
+        if self.events and any(self.events.property(p) for p in ('review_busy','local_translation_owned','benchmark_busy')):
+            return False
+        if record and not getattr(self.events, 'comparison_allowed', lambda: True)():
+            return False
+        self.token = token
+        self._start(config, payload, 'practice_transcribe' if record else ('practice_prompt' if prompt else 'practice_feedback'), token)
+        return True
+
+    def categorize_cards(self,token,config,payload):
+        if self.busy or self.closing or self._components_busy() or (self.events and any(self.events.property(p) for p in ('review_busy','local_translation_owned','benchmark_busy'))):return False
+        self.token=token
+        self._start(replace(config,analysis_provider='local'),payload,'categorize',token)
+        return True
+
     def refine(self,token,config,payload):
         if self.busy or self.closing or self._components_busy() or (self.events and (self.events.property('review_busy') or self.events.property('local_translation_owned') or self.events.property('benchmark_busy'))):
             return False
@@ -183,15 +229,23 @@ class AnalysisService(QObject):
         self.worker=AnalysisWorker(config,payload,self.runtime,operation,self)
         self.worker.result.connect(lambda value:self._result(token,key,operation,value))
         self.worker.progress.connect(self._status)
+        self.worker.audio_level.connect(self.speaking_level)
         self.worker.download_progress.connect(self.progress_changed)
         self.worker.finished.connect(self._finished)
         self._status({'install':'Downloading local AI assets','load':'Loading local AI model',
             'unload':'Unloading local model','compare':'Local translator comparison','refine':'Reviewing completed translation locally','explain':'Explaining selected phrase locally',
-            'reply':'Suggesting short replies locally','analyze':'Local GPU analysis' if config.analysis_provider=='local' else 'Online analysis'}[operation])
+            'practice_prompt':'Preparing a speaking situation locally','practice_transcribe':'Opening microphone for practice','practice_feedback':'Checking your reply locally',
+            'categorize':'Organizing saved cards locally','sentences':'Preparing practice sentence drafts locally','reply':'Suggesting short replies locally','analyze':'Local GPU analysis' if config.analysis_provider=='local' else 'Online analysis'}[operation])
         self.worker.start()
 
     def _result(self,token,key,operation,value):
-        if operation=='reply':
+        if operation in ('practice_transcribe', 'practice_feedback', 'practice_prompt'):
+            if self.token==token:self.speaking_completed.emit(token,value)
+        elif operation=='categorize':
+            if self.token==token:self.categories_completed.emit(token,value)
+        elif operation=='sentences':
+            if self.token==token:self.sentences_completed.emit(token,value)
+        elif operation=='reply':
             if self.token==token:
                 if 'error' not in value:
                     from copy import deepcopy
@@ -228,7 +282,7 @@ class AnalysisService(QObject):
             self.token=None
             if self.worker:
                 self.worker.requestInterruption()
-                if self.worker.operation in ('load','compare','refine','explain','reply') or (self.worker.config.analysis_provider=='local' and self.worker.operation=='analyze'):
+                if self.worker.operation in ('load','compare','refine','explain','reply','sentences','categorize','practice_feedback','practice_prompt') or (self.worker.config.analysis_provider=='local' and self.worker.operation=='analyze'):
                     self.runtime.interrupt()
 
     def shutdown(self):

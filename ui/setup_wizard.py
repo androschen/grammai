@@ -4,7 +4,8 @@ from pathlib import Path
 import math,shutil
 from PySide6.QtCore import Qt,Signal,QTimer,Slot
 from PySide6.QtWidgets import (QDialog,QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,
-    QComboBox,QCheckBox,QScrollArea,QFrame,QStackedWidget,QProgressBar,QFileDialog,QMessageBox)
+    QCheckBox,QScrollArea,QFrame,QStackedWidget,QProgressBar,QFileDialog,QMessageBox)
+from ui.controls import WheelSafeComboBox as QComboBox
 from core.components import ComponentManager,catalog
 from core.onboarding import SetupPlan,inventory,disk_estimate,format_bytes,nearest_existing,component_percent
 from ui.icons import icon_button

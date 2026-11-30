@@ -10,13 +10,11 @@ from core.preferences import data_dir
 
 def references(items):
     refs=set()
+    from audio.library import audio_metadata
     for item in items:
-        audio=item.get('audio')
-        if audio and not isinstance(audio,dict):raise ValueError('Card audio references cannot be read; cleanup is disabled.')
-        if isinstance(audio,dict) and audio.get('file'):
-            name=audio['file']
-            AudioLibrary().path(name)  # Reject malformed/unsafe references before any cleanup.
-            refs.add(name)
+        for audio in audio_metadata(item):
+            if audio.get('file'):
+                name=audio['file'];AudioLibrary().path(name);refs.add(name)
     return refs
 
 

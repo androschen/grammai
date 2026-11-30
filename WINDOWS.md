@@ -2,12 +2,12 @@
 
 ## Install and launch
 
-Run `dist/GrammAI-Setup-0.13.0.exe`. This per-user installer creates a Start menu
+Run `dist/GrammAI-Setup-0.23.0.exe`. This per-user installer creates a Start menu
 entry, an optional desktop shortcut, and an uninstaller. No administrator rights,
 Python installation, terminal, or repository checkout are needed to run the app.
 This release is unsigned; Windows can identify the publisher as unknown.
 
-Alternatively, extract `dist/GrammAI-Portable-0.13.0.zip`, keep the entire
+Alternatively, extract `dist/GrammAI-Portable-0.23.0.zip`, keep the entire
 extracted `GrammAI` directory together, and launch `GrammAI.exe`. Its `_internal` directory contains the bundled runtime and DLLs.
 Copying only the exe will not work.
 
@@ -138,3 +138,76 @@ Clean up opens a preview. Confirmation re-reads current card references and remo
 Back up creates a local ZIP containing phrases.json, a versioned manifest with checksums, and each linked available recording once. Models, preferences and unused recordings are excluded. Missing recordings are reported. To restore manually with GrammAI closed, preserve your existing data first, then copy phrases.json and audio/ from the archive into the app data folder; this replaces the deck rather than merging it. There is no automatic restore operation in this version.
 
 Model-size scans include managed components, recognized legacy/cache locations and configured external files. Shared/hardlinked files are counted once; downloaded/partial files retained for resume are listed separately. Size scans are bounded and partial results are marked. Manage models opens the existing per-model management page.
+
+
+### Language speech profiles (0.19.0 local build)
+
+Open Settings > Models > Transcription and enable Different models by language.
+Each source language and Auto / mixed has an installed-only model picker. All rows
+start with the current shared selection; no model is downloaded or copied.
+Save changes applies assignments; the active candidate is tested when changed.
+Switching source language finishes the current utterance, releases the old speech
+model and loads the saved assignment. Auto, Auto trio and Auto four all use the
+single Auto / mixed assignment; detected words do not trigger model reloads.
+
+Inactive-language edits do not restart live inference. Missing profile files use
+the shared model where available, with the fallback reason in live Models status.
+If neither model can load, recognition stops with guidance instead of downloading.
+A saved enabled profile protects its model in Manage models. Translation and
+learning continue sharing their separately selected models. The existing setup
+sample checks compatibility/speed only; it does not rank accuracy by language.
+
+## Personal dictionary
+
+Learning deck opens on Dictionary. Select a saved expression to read its meaning,
+pronunciation, conversation examples, original recordings and notes. Saved cards
+retains the existing card editor. Select text in a conversation or saved sentence,
+right-click and choose Create learning card (local AI). The save popup can add the
+sentence to an existing meaning or save a separate meaning. Check the draft before
+saving. Adding an example keeps the original meaning and practice schedule.
+
+Practice words reviews due expressions and shows additional conversation examples
+after Reveal. Browsing uses saved data only; preparing a card or asking the learning
+assistant explicitly uses local Qwen. Original recordings are reused, not copied.
+Dictionary examples live in the existing phrases.json and are included in Storage
+> Back up deck, with the existing card/text/audio limits.
+
+Words from existing saved word-by-word breakdowns appear in Dictionary automatically.
+These are suggestions linked to the original cards; no new inference or cards are
+created when browsing. Use Add to practice on a word to retain it independently,
+write word-specific notes and schedule practice. The sentence card stays unchanged.
+
+## Daily practice reminders
+
+Settings → Learning includes Daily practice reminder, your PC-local time, Send test,
+and optional Start with Windows. Both reminders and startup are off by default.
+Save changes to apply; Send test previews a native Windows notification.
+
+GrammAI must be running, including in its tray. No model or network request is used.
+A reminder is attempted once per local day when cards are due, unless you already
+practiced that day. Missed times expire after 15 minutes; older days are not replayed.
+Click the banner or its action to open up to five due cards. An existing practice
+session is preserved. Skip does not count as practice; grading a revealed card does.
+Windows notification settings and Do Not Disturb determine whether a banner appears.
+The notification is silent and expires from Notification Center after two hours.
+
+The installer registers the app identity and `grammai://practice` protocol
+for [native Windows toast activation](https://learn.microsoft.com/en-us/windows/win32/shell/enable-desktop-toast-with-appusermodelid).
+Startup is per-user and opens the tray without starting speech inference. Uninstall
+removes the notification registration and optional startup entry; learning data stays.
+
+## Topic decks and fresh practice sentences
+
+Open **Learning deck > Practice** and choose All decks or a topic. The default session mixes up to **3 new cards per day** with **7 due reviews**. New introductions share one daily allowance across decks and languages; Skip does not change a card or consume that allowance. Again and Remembered keep the existing spaced review schedule. Change the limits under **Settings > Learning**.
+
+Existing conversation cards stay in **My conversations**. In Saved cards, select a card, choose its deck and optional situation, and click the category save icon. Moving a card preserves notes, recordings and review dates.
+
+Choose **Add sentences**, select a learning language and meaning language, describe a situation, then click **Prepare 5 sentences**. This explicitly runs the installed local learning model; browsing does not run inference or download models. If live context translation owns the model, pause with the existing header control first. Review and edit the AI drafts, check the ones you want, and add them. Exact repeated sentences are skipped. Generated examples are marked as AI practice and never claim to have original conversation audio. Editing a draft clears its old breakdown; request a fresh explanation in card details if needed.
+
+## Daily goals and reminder visibility
+
+Practice shows today’s unique-card total, new/review counts, weekly goal markers and your goal streak. Again and Remembered both count after Reveal. Skip, opening a card, and repeated ratings of the same card on one local day do not add another card. The daily goal defaults to five and is separate from the session new/review limits.
+
+Settings → Learning lets you set the daily goal and choose whether reminders skip completed goals. One review no longer silences the day’s reminder. Status shows the next reminder or the reason it was skipped; delivery failures are visible and do not claim a successful notification. Windows Do Not Disturb may hide banners. GrammAI must remain running, including in its tray, and reminders expire 15 minutes after the configured time.
+
+Daily tracking starts with this version; old last-review timestamps are not reconstructed into invented daily totals or streaks. Progress is saved locally in `%LOCALAPPDATA%\GrammAI\practice-progress.json`, persists across restarts/updates, and survives deleting cards. Review receipts in saved cards recover interrupted progress writes. Streaks require the daily goal; an unfinished current day keeps yesterday’s streak until the day is missed. No model runs for counting or reminders.

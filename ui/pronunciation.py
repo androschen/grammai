@@ -2,7 +2,8 @@
 from uuid import uuid4
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QComboBox, QLabel
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel
+from ui.controls import WheelSafeComboBox as QComboBox
 from ui.icons import icon_button, set_button_icon
 from audio.pronunciation import pronunciation_service, language_code, LANGUAGES
 

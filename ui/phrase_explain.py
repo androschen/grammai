@@ -16,8 +16,8 @@ class PhraseExplanationDialog(QDialog):
         self.config,self.events,self.service,self.phrasebook=replace(config),events,service,phrasebook
         self.payload=explanation_input(payload)
         # Inference uses a short window; the saved example retains the complete selected sentence.
-        self.snapshot={key:payload.get(key,'') for key in ('phrase','sentence','language','original_text','original_language','text_role','example_translation')}
-        self.snapshot.update(phrase=self.payload['phrase'],context=self.payload['context'])
+        self.snapshot={key:payload.get(key,'') for key in ('phrase','sentence','language','original_text','original_language','text_role','example_translation','practice_deck','practice_topic')}
+        self.snapshot.update(phrase=self.payload['phrase'],context=self.payload['context'],**({'generated_reply':True} if self.payload.get('generated_reply') else {}))
         self.token=None;self.value=None;self.waiting=False;self.paused=False;self.closed=False
         self.setObjectName('saveCardDialog');self.setWindowTitle('Save to deck');self.setStyleSheet(style_for(config.theme));self.resize(460,790)
         self.setMinimumWidth(360);self.setMaximumHeight(max(480,self.screen().availableGeometry().height()-64))
@@ -31,6 +31,21 @@ class PhraseExplanationDialog(QDialog):
         from ui.save_card import SaveCardFields
         self.form=SaveCardFields(self);self.form.set_context(self.payload['phrase'],phonetics_auto(self.payload['phrase']),self.payload['language'],self.snapshot['sentence'],'',self.payload['text_role'])
         self.form.audio.bind(replays,payload.get('audio_id',''),config,self.snapshot['original_text'] or self.snapshot['sentence'],self.payload['original_language'],events=events)
+        if self.payload.get('generated_reply'):
+            self.form.audio.hide();self.form.example_caption.setText('AI PRACTICE EXAMPLE')
+        if payload.get('saved_audio') and not self.payload.get('generated_reply'):
+            self.form.audio.bind_saved(payload['saved_audio'],config,events)
+        from ui.controls import WheelSafeComboBox
+        from core.dictionary import Dictionary
+        self.dictionary=Dictionary(phrasebook)
+        self.destination=WheelSafeComboBox();self.destination.setAccessibleName('Dictionary meaning destination')
+        self.destination.addItem('Save a new expression / meaning',None)
+        try:matches=self.dictionary.matches(self.payload['phrase'],self.payload['language'],config.analysis_explanation_language)
+        except (ValueError,OSError):matches=[]
+        for entry in matches:
+            self.destination.addItem('Add example · '+entry['target_text'][:100],entry['id'])
+        self.destination.setVisible(self.destination.count()>1);content.addWidget(self.destination)
+        self.destination.currentIndexChanged.connect(self._destination_changed)
         self.meaning=self.form.meaning;self.notes=self.form.notes;self.sentence_meaning=CopyableLabel(parent=self);self.sentence_meaning.setWordWrap(True)
         self.meaning.setReadOnly(True);self.meaning.setPlaceholderText('Preparing a contextual meaning…')
         content.addWidget(self.form)
@@ -61,6 +76,12 @@ class PhraseExplanationDialog(QDialog):
         self.timer=QTimer(self);self.timer.setInterval(200);self.timer.timeout.connect(self.try_request)
         service.phrase_completed.connect(self.completed)
         QTimer.singleShot(0,self.begin)
+
+    def _destination_changed(self,*args):
+        existing=bool(self.destination.currentData())
+        self.save.setText('Add conversation example' if existing else 'Save expression')
+        if existing:self.status.setText('Adds this example to the chosen meaning. Its saved definition and review schedule stay.')
+        self.checked.setChecked(False);self._save_enabled()
 
     def _save_enabled(self,*args):
         self.save.setEnabled(bool(self.value and self.checked.isChecked() and self.meaning.toPlainText().strip() and not (self.waiting or self.token or self.form.audio.busy)))
@@ -106,6 +127,12 @@ class PhraseExplanationDialog(QDialog):
             self.value=None;self._save_enabled();self.run.setText('Try again')
             self.status.setText('Could not prepare the card: '+str(value['error'])+'. Your example and notes are preserved.');return
         self.value=dict(value);self.meaning.setPlainText(value['meaning'])
+        from core.dictionary import normalized
+        for index in range(1,self.destination.count()):
+            candidate=next((x for x in self.dictionary.entries() if x['id']==self.destination.itemData(index)),None)
+            if candidate and normalized(candidate.get('target_text'))==normalized(value['meaning']):
+                self.destination.setCurrentIndex(index);break
+        self._destination_changed()
         self.sentence_meaning.setText(value.get('sentence_meaning',''));self.sentence_meaning.setVisible(bool(value.get('sentence_meaning')))
         self.form.included.setText('Word explanation and original context included.' if value.get('words') else 'Conversation example and original context included.')
         self.explanation.set_data(value if 'words' in value else None,self.payload)
@@ -118,9 +145,14 @@ class PhraseExplanationDialog(QDialog):
     def _save(self):
         if not self.value or not self.checked.isChecked() or self.token or self.waiting or self.form.audio.busy:return
         snapshot=dict(self.snapshot);value=dict(self.value);meaning=self.meaning.toPlainText();notes=self.notes.toPlainText()
-        saved=[]
+        saved=[];destination=self.destination.currentData()
         def persist(audio):
-            saved.append(self.phrasebook.save_vocabulary(snapshot,value,meaning,notes,self.config.analysis_explanation_language,reviewed=True,audio=audio))
+            if destination:
+                item=self.dictionary.add_example(destination,snapshot,value,meaning,notes,
+                    self.config.analysis_explanation_language,reviewed=True,audio=audio)
+            else:
+                item=self.dictionary.create(snapshot,value,meaning,notes,self.config.analysis_explanation_language,reviewed=True,audio=audio)
+            saved.append(item)
         def finished(error):
             if self.closed:return
             if error is not None:

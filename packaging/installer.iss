@@ -1,4 +1,4 @@
-#define AppVersion "0.18.0"
+#define AppVersion "0.32.3"
 #ifndef AppSource
 #define AppSource "..\dist\GrammAI"
 #endif
@@ -36,8 +36,16 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 Source: "{#AppSource}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\GrammAI"; Filename: "{app}\GrammAI.exe"; WorkingDir: "{app}"
+Name: "{group}\GrammAI"; Filename: "{app}\GrammAI.exe"; WorkingDir: "{app}"; AppUserModelID: "GrammAI.Desktop"
 Name: "{autodesktop}\GrammAI"; Filename: "{app}\GrammAI.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\grammai"; ValueType: string; ValueData: "URL:GrammAI"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\grammai"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\grammai\shell\open\command"; ValueType: string; ValueData: """{app}\GrammAI.exe"" --activation-uri ""%1"""
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\GrammAI.Desktop"; ValueType: string; ValueName: "DisplayName"; ValueData: "GrammAI"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\GrammAI.Desktop"; ValueType: string; ValueName: "IconUri"; ValueData: "{app}\GrammAI.exe"
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "GrammAI"; Flags: uninsdeletevalue
 
 [Run]
 Filename: "{app}\GrammAI.exe"; Description: "Launch GrammAI"; Flags: nowait skipifsilent

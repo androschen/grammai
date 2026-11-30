@@ -73,6 +73,9 @@ class EventBus(QObject):
     benchmark_progress = Signal(str)
     benchmark_finished = Signal(object)
     benchmark_busy = Signal(bool)
+    reminder_test_requested = Signal()
+    reminder_feedback = Signal(bool,str)
+    practice_recorded = Signal()
     card_saved = Signal(object)  # Emitted only after card and optional audio commit
     phrase_explain_requested = Signal(object)
     learning_requested = Signal(object)

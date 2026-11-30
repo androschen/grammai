@@ -7,10 +7,11 @@ from ui.copyable_text import CopyableLabel
 
 
 class CardExplanationWidget(QWidget):
-    def __init__(self,config=None,events=None,service=None,parent=None,show_sentence_meaning=True,regenerate=None):
+    def __init__(self,config=None,events=None,service=None,parent=None,show_sentence_meaning=True,regenerate=None,*,compact=False):
         super().__init__(parent)
         self.config,self.events,self.service=config,events,service
-        self.show_sentence_meaning=show_sentence_meaning;self.refresh=None;self.regenerate=regenerate
+        self.word_handler=None;self.show_sentence_meaning=show_sentence_meaning;self.refresh=None;self.regenerate=regenerate
+        self.compact=compact
         self.payload=None;self.value=None;self.token=None;self.pending=None;self.persist=None;self.disposed=False;self.claimed=False
         layout=QVBoxLayout(self);layout.setContentsMargins(0,8,0,4);layout.setSpacing(8)
         self.reading=QWidget();self.reading_layout=QVBoxLayout(self.reading);self.reading_layout.setContentsMargins(0,0,0,0);layout.addWidget(self.reading)
@@ -47,7 +48,7 @@ class CardExplanationWidget(QWidget):
             words=value.get('words',[])
             if words:
                 frame=QFrame();frame.setObjectName('learningFlatSection');box=QVBoxLayout(frame);box.setContentsMargins(0,10,0,12)
-                header=QHBoxLayout();heading=QLabel('Word by word');heading.setObjectName('learningCaption');header.addWidget(heading);header.addStretch()
+                header=QHBoxLayout();heading=QLabel('Word breakdown' if self.compact else 'Word by word');heading.setObjectName('learningCaption');header.addWidget(heading);header.addStretch()
                 if self.service and payload:
                     from ui.icons import icon_button
                     self.refresh=icon_button('sparkles','Update saved word breakdown locally',self)
@@ -55,8 +56,25 @@ class CardExplanationWidget(QWidget):
                 box.addLayout(header)
                 grid=QGridLayout();grid.setHorizontalSpacing(14);grid.setVerticalSpacing(8);grid.setColumnStretch(1,1);grid.setColumnMinimumWidth(0,90)
                 for row,word in enumerate(words):
+                    if self.compact:
+                        tile=QFrame()
+                        tile.setObjectName('learningWord')
+                        tile_row=QGridLayout(tile)
+                        tile_row.setContentsMargins(0,3,0,4)
+                        tile_row.setColumnMinimumWidth(0,72)
+                        tile_row.setColumnMinimumWidth(1,100)
+                        tile_row.setColumnStretch(2,1)
+                        for column,key,role in ((0,'text','learningTerm'),(1,'pronunciation','hint'),(2,'meaning','')):
+                            label=CopyableLabel(word.get(key,''))
+                            label.setObjectName(role)
+                            label.setWordWrap(True)
+                            if key=='meaning':
+                                label.setToolTip(word.get('reason',''))
+                            tile_row.addWidget(label,0,column)
+                        grid.addWidget(tile,row,0,1,2)
+                        continue
                     term=QWidget();left=QVBoxLayout(term);left.setContentsMargins(0,0,0,0);left.setSpacing(2);term.setFixedWidth(95)
-                    text=CopyableLabel(word.get('text',''));text.setObjectName('learningTerm');text.setWordWrap(True);left.addWidget(text)
+                    text=CopyableLabel(word.get('text',''));text.explain_handler=self.word_handler;text.setObjectName('learningTerm');text.setWordWrap(True);left.addWidget(text)
                     if word.get('pronunciation'):
                         pronunciation=CopyableLabel(word['pronunciation']);pronunciation.setObjectName('hint');pronunciation.setWordWrap(True);left.addWidget(pronunciation)
                     detail=QWidget();right=QVBoxLayout(detail);right.setContentsMargins(0,0,0,0);right.setSpacing(2)

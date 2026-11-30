@@ -33,7 +33,7 @@ QGroupBox::title {{ subcontrol-origin: margin; left: 12px; padding: 0 5px; }}
 QPushButton {{ background: {surface}; border: 1px solid {line}; border-radius: 8px; padding: 7px 11px; font-weight: 500; }}
 QPushButton:hover {{ background: {soft}; border-color: {muted}; }}
 QPushButton:pressed, QPushButton:checked {{ background: {wash}; color: {accent}; }}
-QPushButton:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QLineEdit:focus, QPlainTextEdit:focus {{ border: 1px solid {accent}; }}
+QPushButton:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QTimeEdit:focus, QLineEdit:focus, QPlainTextEdit:focus {{ border: 1px solid {accent}; }}
 QPushButton:disabled {{ background: {bg}; color: {muted}; border-color: {line}; }}
 QPushButton#primary {{ background: {accent}; color: {bg}; border-color: {accent}; font-weight: 600; }}
 QPushButton#primary:disabled {{ background: {soft}; color: {muted}; border-color: {line}; }}
@@ -44,7 +44,7 @@ QPushButton#secondary:hover {{ background: {soft}; color: {ink}; }}
 QPushButton#danger {{ color: {alert}; background: transparent; border-color: {alert}; }}
 QPushButton#danger:disabled {{ color: {muted}; border-color: {line}; }}
 QPushButton#dangerLink {{ color: {alert}; background: transparent; border: none; padding: 5px 0; }}
-QComboBox, QSpinBox, QDoubleSpinBox, QLineEdit {{ background: {surface}; border: 1px solid {line}; border-radius: 8px; padding: 7px 10px; min-height: 20px; selection-background-color: {wash}; selection-color: {ink}; }}
+QComboBox, QSpinBox, QDoubleSpinBox, QTimeEdit, QLineEdit {{ background: {surface}; border: 1px solid {line}; border-radius: 8px; padding: 7px 10px; min-height: 20px; selection-background-color: {wash}; selection-color: {ink}; }}
 QProgressBar#speechDownloadProgress {{ background: {line}; border: none; border-radius: 2px; }}
 QProgressBar#speechDownloadProgress::chunk {{ background: {accent}; border: none; border-radius: 2px; }}
 QProgressBar#cardAudioProgress {{ background: {line}; border: none; border-radius: 2px; min-height: 5px; max-height: 5px; }}
@@ -52,10 +52,10 @@ QProgressBar#cardAudioProgress::chunk {{ background: {accent}; border: none; bor
 QComboBox {{ padding-right: 28px; }}
 QComboBox::drop-down {{ border: none; width: 26px; }}
 QComboBox::down-arrow {{ image: url('@DOWN@'); width: 14px; height: 14px; }}
-QSpinBox::up-button, QDoubleSpinBox::up-button {{ subcontrol-origin: border; subcontrol-position: top right; width: 25px; border: none; }}
-QSpinBox::down-button, QDoubleSpinBox::down-button {{ subcontrol-origin: border; subcontrol-position: bottom right; width: 25px; border: none; }}
-QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{ image: url('@UP@'); width: 11px; height: 11px; }}
-QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {{ image: url('@DOWN@'); width: 11px; height: 11px; }}
+QSpinBox::up-button, QDoubleSpinBox::up-button, QTimeEdit::up-button {{ subcontrol-origin: border; subcontrol-position: top right; width: 25px; border: none; }}
+QSpinBox::down-button, QDoubleSpinBox::down-button, QTimeEdit::down-button {{ subcontrol-origin: border; subcontrol-position: bottom right; width: 25px; border: none; }}
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow, QTimeEdit::up-arrow {{ image: url('@UP@'); width: 11px; height: 11px; }}
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow, QTimeEdit::down-arrow {{ image: url('@DOWN@'); width: 11px; height: 11px; }}
 QComboBox QAbstractItemView {{ background: {surface}; color: {ink}; selection-background-color: {wash}; selection-color: {ink}; border: 1px solid {line}; padding: 5px; }}
 QTabWidget::pane {{ background: transparent; border: none; top: 6px; }}
 QTabBar::tab {{ background: transparent; color: {muted}; padding: 8px 12px; margin-right: 3px; border-radius: 8px; }}

@@ -2,8 +2,8 @@
 from dataclasses import fields,replace
 from pathlib import Path
 from PySide6.QtCore import QThread,Signal,Qt,Slot
-from PySide6.QtWidgets import (QWidget,QDialog,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QComboBox,
-    QCheckBox,QProgressBar,QFileDialog,QMessageBox,QStackedWidget,QScrollArea,QFrame)
+from PySide6.QtWidgets import (QWidget,QDialog,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QCheckBox,QProgressBar,QFileDialog,QMessageBox,QStackedWidget,QScrollArea,QFrame)
+from ui.controls import WheelSafeComboBox as QComboBox
 from core.components import ComponentManager,catalog
 from core.hardware import system_info,probe_devices
 from core.setup import required_components,select_configuration,test_configuration

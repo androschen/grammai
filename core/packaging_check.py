@@ -95,6 +95,38 @@ def smoke_check(report,verify_models=False):
         settings_page._source.setCurrentIndex(original)
         assert not settings_page.save_changes.isEnabled(), 'Reverted settings still enable Save'
         results['settings_dirty_state']='ok'
+        profiles=settings_page._speech_profiles
+        assert not profiles.enabled.isChecked()
+        profiles.enabled.setChecked(True)
+        assert settings_page.save_changes.isEnabled()
+        assert set(profiles.choices)=={'zh','th','en','id','auto'}
+        for choice in profiles.choices.values():
+            assert choice.installed_only
+            assert all('Available to download' not in choice.itemText(i) for i in range(choice.count()))
+        profiles.enabled.setChecked(False)
+        assert not settings_page.save_changes.isEnabled()
+        from core.speech_profiles import assigned_id
+        from dataclasses import replace
+        routing=replace(AppConfig(),speech_profiles_enabled=True,
+            speech_language_models={'zh':'speech-qwen','auto':'speech-turbo'})
+        assert assigned_id(replace(routing,source_language='zh'))=='speech-qwen'
+        assert all(assigned_id(replace(routing,source_language=language))=='speech-turbo'
+                   for language in ('auto','auto_trio','auto_four'))
+        results['speech_language_profiles']='ok'
+        from ui.controls import WheelSafeComboBox
+        from PySide6.QtGui import QWheelEvent
+        from PySide6.QtCore import QPoint,QPointF
+        combo=settings_page._processing
+        assert isinstance(combo,WheelSafeComboBox)
+        original_index=combo.currentIndex()
+        point=combo.rect().center()
+        wheel=QWheelEvent(QPointF(point),QPointF(combo.mapToGlobal(point)),QPoint(),QPoint(0,-120),
+            Qt.MouseButton.NoButton,Qt.KeyboardModifier.NoModifier,Qt.ScrollPhase.NoScrollPhase,False)
+        QApplication.sendEvent(combo,wheel)
+        assert combo.currentIndex()==original_index
+        assert not settings_page.save_changes.isEnabled()
+        assert all(isinstance(choice,WheelSafeComboBox) for choice in profiles.choices.values())
+        results['dropdown_wheel_guard']='ok'
         assert hasattr(settings_page.storage,'gauge') and hasattr(settings_page.storage,'backup')
         assert hasattr(settings_page.storage,'manage_models') and settings_page.storage.advanced.isHidden()
         results['storage_redesign']='ok'
@@ -113,9 +145,10 @@ def smoke_check(report,verify_models=False):
         from PySide6.QtTest import QTest
         setup=SetupDialog(AppConfig());setup.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen,True)
         for _ in range(1500):
-            if not active_jobs():break
+            if not active_jobs() and setup._detect_done:break
             QTest.qWait(10)
         assert not active_jobs(),'Setup hardware check did not finish'
+        assert setup._detect_done,'Setup hardware result was not delivered'
         assert not setup.finish.isEnabled() and setup.pages.count()==3
         assert setup.continue_button.text()=='Download & test' and not setup._advanced.isVisible()
         assert len(setup.download_rows)==3 and len(setup.ready_rows)==3
@@ -198,6 +231,96 @@ def smoke_check(report,verify_models=False):
         assert deck.practice_explanation.value is None
         results['saved_explanation_ui']='ok'
         results['contextual_vocabulary_ui']='ok'
+        assert deck.tabs.currentWidget() is deck.dictionary
+        from core.dictionary import Dictionary
+        dictionary_entries=Dictionary(Phrasebook()).entries()
+        assert deck.dictionary.list.count()==len(dictionary_entries)
+        if dictionary_entries:
+            deck.dictionary.show_entry(dictionary_entries[0])
+            assert deck.dictionary.word.text()==dictionary_entries[0]['native_text']
+            assert len(deck.dictionary.audio)==len(dictionary_entries[0]['dictionary_examples_view'])
+            deck.dictionary.back()
+        results['dictionary_entries']=len(dictionary_entries)
+        results['personal_dictionary']='ok'
+        results['dictionary_breakdown_words']='ok'
+        from core.windows_notifications import toast_xml
+        import xml.etree.ElementTree as ET
+        assert ET.fromstring(toast_xml(5)).attrib['launch']=='grammai://practice'
+        from ui.reminders import ReminderSettings
+        reminder=ReminderSettings(AppConfig(),events)
+        assert not reminder.enabled.isChecked() and not reminder.startup.isChecked()
+        reminder.enabled.setChecked(True);assert reminder.time.isEnabled() and reminder.test.isEnabled()
+        reminder.dispose();reminder.deleteLater()
+        results['daily_practice_reminders']='ok'
+        from core.practice_topics import PracticeTopics,TOPICS
+        from ml.sentence_generation import generation_input,schema
+        assert AppConfig().practice_new_per_day==3 and AppConfig().practice_reviews_per_session==7
+        assert set(deck.topic_decks.buttons)=={'all',*TOPICS} and deck.practice_stack.indexOf(deck.sentence_batch)>=0
+        assert generation_input(dict(deck='food',topic='Ordering',language='zh',target='id'))['language']=='zh'
+        assert schema('zh')['properties']['sentences']['minItems']==5
+        with tempfile.TemporaryDirectory(prefix='grammai-practice-check-') as practice_dir:
+            from unittest.mock import patch
+            with patch.dict(os.environ,GRAMMAI_DATA_DIR=practice_dir):
+                practice_book=Phrasebook();topics=PracticeTopics(practice_book)
+                draft=dict(text='Can you help me?',meaning='Bisa bantu saya?',checked=True)
+                card=topics.add_generated('work','Help','en','id',[draft])['saved'][0]
+                assert card['practice_new'] and not practice_book.due() and 'audio' not in card
+                assert len(topics.session())==1
+                practice_book.grade(card['id'],True,new_limit=3)
+                assert not practice_book.items()[0]['practice_new'] and not topics.session()
+                assert topics.add_generated('work','Help','en','id',[draft])['skipped']==1
+                from core.practice_progress import progress_snapshot
+                value=progress_snapshot(practice_book,1);assert value['count']==1 and value['new']==1 and value['complete']
+                practice_book.grade(card['id'],False,daily_goal=1);assert progress_snapshot(practice_book,1)['count']==1
+                from ui.practice_progress import DailyPracticeProgress
+                daily=DailyPracticeProgress(AppConfig(practice_daily_goal=1),practice_book);assert 'Daily goal complete' in daily.title.text();daily.timer.stop();daily.deleteLater()
+                assert not AppConfig().practice_reminder_skip_completed is False
+                from ml.card_categories import categorize
+                saved=practice_book.save(SubtitleUpdate('','Food','Rice please',source_language='en',target_language='id'),reviewed=True)
+                assert topics.options(new_limit=0)[0]==[]
+                assert saved['id'] in {x['id'] for x in topics.session(extra=True)}
+                practice_book.grade(saved['id'],True,new_limit=0,extra=True)
+                topics.apply_categories({saved['id']:'food'})
+                assert practice_book.items()[-1]['practice_deck']=='food'
+                results['extended_topic_practice']='ok'
+                results['daily_practice_progress']='ok';results['goal_reminders']='ok'
+                from ui.practice_studio import PracticeStudio
+                from core.speaking_path import load_progress
+                studio=PracticeStudio(practice_book,events,config=AppConfig())
+                studio.start_path();assert studio.stage=='lesson'
+                studio.advance();studio.transcript.setText('可以再说一遍吗？');studio.rate_path(True)
+                assert studio.stage=='recall' and studio.answer.isHidden()
+                studio.transcript.setText('请再说一遍。');studio.rate_path(False)
+                assert studio.stage=='path_summary' and load_progress()['repeat']['status']=='independent'
+                studio.deleteLater();results['communication_path']='ok'
+                from core.daily_session import daily_session
+                from ui.deck import LearningDeckPage
+                config = AppConfig()
+                for number in ('一','二','三'):
+                    item = practice_book.save(SubtitleUpdate('', 'Nomor', f'号码是{number}。',source_language='zh',target_language='id'), reviewed=True)
+                    practice_book.grade(item['id'], True, extra=True)
+                daily_session(practice_book,config,start=True)
+                page = LearningDeckPage(config,practice_book,events=events)
+                try:
+                    page._open_studio()
+                    studio = page.practice_studio
+                    assert studio.primary.text()=='Continue conversation'
+                    studio.primary.click()
+                    if studio.stage=='lesson':
+                        studio.primary.click()
+                    studio.transcript.setText('请再说一遍。')
+                    studio.finish_conversation.click()
+                    assert studio.title.text()=='Daily goal complete'
+                    assert 'Conversation 1/1 · Saved' in page.daily_status.text()
+                    assert daily_session(Phrasebook(),config)['complete']
+                finally:
+                    page.dispose()
+                    page.deleteLater()
+                results['daily_conversation_saved']='ok'
+        results['topic_deck_practice']='ok';results['local_sentence_batches']='ok'
+
+        results['dictionary_suggested_words']=sum(bool(e.get('_dictionary_derived')) for e in dictionary_entries)
+
         deck.reject();deck.deleteLater();results['learning_deck_ui']='ok'
         from ui.deck import LearningDeckPage
         from PySide6.QtWidgets import QWidget,QVBoxLayout

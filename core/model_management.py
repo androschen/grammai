@@ -19,6 +19,10 @@ def usage(identifier,config,manager):
     from core.model_info import refinement_enabled
     from core.speech_models import selected_id
     reasons=[]
+    if config.speech_profiles_enabled:
+        from core.speech_profiles import LANGUAGES, clean_assignments
+        for language,model in clean_assignments(config.speech_language_models).items():
+            if identifier==model:reasons.append(dict(LANGUAGES)[language]+' speech profile')
     selected=selected_id(config)
     if identifier==selected or (identifier=='speech-cpu' and selected=='external' and config.backend=='cpu' and config.model_size=='base'):reasons.append('Transcription')
     path=manager.path(identifier)

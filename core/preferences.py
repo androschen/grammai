@@ -37,7 +37,7 @@ def load_config() -> AppConfig:
     if not isinstance(saved, dict):
         return config
     # Capture format is internal; only restore user-facing preferences.
-    names = {"processing_mode","speech_model_id","learning_model_id","translation_model_id","gpu_device","setup_completed","saved_audio_limit_mb", "target_language", "source_language", "audio_device_id", "audio_device_name",
+    names = {"practice_daily_goal","practice_reminder_skip_completed","practice_new_per_day","practice_reviews_per_session","practice_reminder_enabled","practice_reminder_time","start_with_windows","speech_profiles_enabled","speech_language_models","processing_mode","speech_model_id","learning_model_id","translation_model_id","gpu_device","setup_completed","saved_audio_limit_mb", "target_language", "source_language", "audio_device_id", "audio_device_name",
              "audio_device_kind", "noise_threshold", "quality_mode", "cpu_threads",
              "translation_mode", "refinement_enabled", "refinement_destination", "translation_enabled", "translation_threads", "backend", "vulkan_executable", "vulkan_model",
              "theme", "show_overlay", "show_pronunciation", "subtitle_font_size", "overlay_opacity",
@@ -74,6 +74,11 @@ def load_config() -> AppConfig:
         config.refinement_enabled = True
     if config.refinement_destination not in ("history", "history_subtitles"):
         config.refinement_destination = "history"
+    config.practice_daily_goal=max(1,min(50,config.practice_daily_goal))
+    config.practice_new_per_day=max(0,min(20,config.practice_new_per_day))
+    config.practice_reviews_per_session=max(1,min(50,config.practice_reviews_per_session))
+    from core.reminders import valid_time
+    if not valid_time(config.practice_reminder_time):config.practice_reminder_time='20:00'
     if config.theme not in ("dark", "light"):
         config.theme = "dark"
     if config.saved_audio_limit_mb not in (100,250,500):config.saved_audio_limit_mb=250
@@ -92,6 +97,8 @@ def load_config() -> AppConfig:
         config.source_language = "auto"
     if config.overlay_position not in ("top", "bottom"):
         config.overlay_position = "bottom"
+    from core.speech_profiles import clean_assignments
+    config.speech_language_models = clean_assignments(config.speech_language_models)
     config.apply_quality()
     config.speech_max_seconds=max(2.,min(8.,config.speech_max_seconds))
     config.speech_silence_seconds=max(.24,min(1.,config.speech_silence_seconds))

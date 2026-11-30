@@ -43,7 +43,9 @@ def test_configuration(config,progress=lambda m,p:None,cancelled=lambda:False):
     from ml.whisper_engine import WhisperEngine
     from ml.local_analysis import LocalAnalysisRuntime
     from core.benchmark import fixture
-    c=replace(config);engine=WhisperEngine(c);ai=LocalAnalysisRuntime();start=perf_counter()
+    from core.speech_profiles import effective_config
+    c,_=effective_config(config,strict=True)
+    c=replace(c,source_language='en');engine=WhisperEngine(c);ai=LocalAnalysisRuntime();start=perf_counter()
     owner=getattr(cancelled,'__self__',None)
     def abort():
         ai.interrupt()

@@ -65,7 +65,7 @@ class SettingsTests(unittest.TestCase):
         c,e=AppConfig(),EventBus()
         with patch('ui.settings.list_audio_sources',return_value=[]):
             dialog=SettingsDialog(c,e,page=3)
-        self.assertEqual(dialog.tabs.count(),6)
+        self.assertEqual(dialog.tabs.count(),7)
         dialog._threads.setValue(2)
         self.assertTrue(dialog.apply())
         self.assertEqual(c.cpu_threads,2)

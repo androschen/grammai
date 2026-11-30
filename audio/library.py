@@ -23,6 +23,20 @@ def audio_transaction(function):
     return guarded
 
 
+def audio_metadata(item):
+    """Yield all managed clip references; malformed examples disable cleanup."""
+    if item.get('audio'):
+        if not isinstance(item['audio'],dict):raise ValueError('Invalid card audio reference.')
+        yield item['audio']
+    extra=item.get('dictionary_examples',[])
+    if not isinstance(extra,list) or any(not isinstance(x,dict) for x in extra):
+        raise ValueError('Invalid dictionary examples; cleanup is disabled.')
+    for example in extra:
+        if example.get('audio'):
+            if not isinstance(example['audio'],dict):raise ValueError('Invalid example audio reference.')
+            yield example['audio']
+
+
 class AudioLimitError(ValueError):
     pass
 
@@ -48,7 +62,7 @@ class AudioLibrary:
             return False
 
     def stats(self, items=()):
-        refs = {(x.get('audio') or {}).get('file') for x in items}
+        refs = {a.get('file') for x in items for a in audio_metadata(x)}
         total = unused = count = 0
         if self.folder.is_dir():
             for path in self.folder.iterdir():
@@ -117,7 +131,7 @@ class AudioLibrary:
         removed = 0
         with _LOCK:
             current=items() if callable(items) else items
-            refs = {(x.get('audio') or {}).get('file') for x in current}
+            refs = {a.get('file') for x in current for a in audio_metadata(x)}
             if not self.folder.is_dir(): return 0
             for path in self.folder.iterdir():
                 if _NAME.fullmatch(path.name) and path.name not in refs and path.is_file() and not path.is_symlink():

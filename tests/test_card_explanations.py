@@ -32,6 +32,45 @@ class CardExplanations(unittest.TestCase):
     def tearDown(self):self.env.stop();self.temp.cleanup()
     def save(self,value=VALUE):return self.book.save_vocabulary(PAYLOAD,value,VALUE['meaning'],'Personal notes',reviewed=True)
 
+    def test_paste_preview_discards_stale_result_and_saves_reviewed_card(self):
+        from core.events import SubtitleUpdate
+        from ml.card_explanation import card_payload
+        from ui.deck import LearningDeckPage
+        book = self.book
+        events = EventBus()
+        service = AnalysisService(events=events)
+        self.addCleanup(service.shutdown)
+        service.explain = Mock(return_value=True)
+        existing = book.save(SubtitleUpdate('','Skin','皮肤',source_language='zh',target_language='id'),reviewed=True)
+        page = LearningDeckPage(AppConfig(),book,events=events,service=service)
+        self.addCleanup(page.dispose)
+        page.tabs.setCurrentWidget(page.cards_page)
+        page.paste_hanzi.click()
+        popup = page.paste_popup
+        popup.source.setPlainText('皮肤')
+        popup.context.setText('Obrolan game')
+        popup.generate_preview()
+        token,config,payload = service.explain.call_args.args
+        self.assertEqual(config.analysis_explanation_language,'id')
+        self.assertEqual(payload['study_context'],'Obrolan game')
+        preview = dict(sentence_meaning='Skin',why='Istilah dalam game.',
+                       words=[dict(text='皮肤',pronunciation='pí fū',meaning='skin',reason='Tampilan karakter.')])
+        popup.source.setPlainText('新皮肤')
+        service.phrase_completed.emit(token,preview)
+        self.assertIsNone(popup.preview)
+        popup.source.setPlainText('皮肤')
+        popup.generate_preview()
+        service.phrase_completed.emit(service.explain.call_args.args[0],preview)
+        popup.save.click()
+        cards = Phrasebook().items()
+        self.assertEqual(len(cards),2)
+        self.assertEqual(cards[0]['id'],existing['id'])
+        item = cards[1]
+        self.assertEqual(item['source_kind'],'pasted')
+        self.assertEqual(item['learning_explanation']['words'][0]['pronunciation'],'pí fū')
+        self.assertEqual(card_payload(item)['study_context'],'Obrolan game')
+        self.assertTrue(item['reviewed_by_user'])
+
     def test_explanation_survives_restart_and_reveal_needs_no_inference(self):
         self.save();book=Phrasebook();item=book.items()[0]
         self.assertEqual(item['learning_explanation']['words'],VALUE['words'])

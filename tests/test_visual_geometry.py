@@ -15,6 +15,37 @@ APP=QApplication.instance() or QApplication([])
 
 
 class VisualGeometryTests(unittest.TestCase):
+ def test_today_finish_button_stays_visible_while_scrolling_feedback(self):
+  from PySide6.QtCore import QPointF, Qt
+  from PySide6.QtGui import QWheelEvent
+  from ui.practice_studio import PracticeStudio
+
+  with tempfile.TemporaryDirectory(dir=Path.cwd()) as folder,patch.dict(os.environ,GRAMMAI_DATA_DIR=folder):
+   studio=PracticeStudio(Phrasebook(),EventBus(),config=AppConfig())
+   self.addCleanup(studio.close)
+   studio.resize(560,350)
+   studio.show()
+   studio.start_path(daily=True,session=True)
+   studio.primary.click()
+   studio.transcript.setText('请再说一遍。')
+   studio.feedback.setText('Feedback with pinyin and a suggested response. '*30)
+   QTest.qWait(30)
+   viewport=studio.scroll.viewport()
+   bar=studio.scroll.verticalScrollBar()
+   button=studio.finish_conversation
+   initial=button.mapTo(studio,QPoint())
+   self.assertTrue(button.isVisible() and button.isEnabled())
+   self.assertGreater(bar.maximum(),0)
+   self.assertGreaterEqual(initial.y(),viewport.mapTo(studio,QPoint(0,viewport.height())).y())
+   wheel=QWheelEvent(QPointF(40,40),QPointF(viewport.mapToGlobal(QPoint(40,40))),QPoint(),QPoint(0,-120),
+                     Qt.MouseButton.NoButton,Qt.KeyboardModifier.NoModifier,Qt.ScrollPhase.NoScrollPhase,False)
+   QApplication.sendEvent(viewport,wheel)
+   self.assertGreater(bar.value(),0)
+   bar.setValue(bar.maximum())
+   self.assertEqual(button.mapTo(studio,QPoint()),initial)
+   self.assertLessEqual(initial.y()+button.height(),studio.height())
+   self.assertTrue(viewport.rect().contains(studio.teach.mapTo(viewport,studio.teach.rect().center())))
+
  def test_marker_tracks_visible_bar_without_styling_each_volume_frame(self):
   for theme in ('dark','light'):
    APP.setProperty('grammai_theme',theme)
@@ -36,7 +67,7 @@ class VisualGeometryTests(unittest.TestCase):
    Phrasebook().save(SubtitleUpdate('','Meaning','Original sentence',source_language='en',target_language='id'),reviewed=True)
    for theme in ('dark','light'):
     with patch('ui.panel.list_audio_sources',return_value=[]):panel=ControlPanel(AppConfig(theme=theme),EventBus())
-    panel.resize(1100,820);panel.show();panel._open_phrasebook();QTest.qWait(15);deck=panel._deck_page
+    panel.resize(1100,820);panel.show();panel._open_phrasebook();QTest.qWait(15);deck=panel._deck_page;deck.tabs.setCurrentWidget(deck.cards_page);QTest.qWait(15)
     gap=deck.editor.x()-(deck.browser.x()+deck.browser.width())
     self.assertGreaterEqual(gap,16)
     expression_x=deck.editor.expression_text.mapTo(deck.editor,QPoint(0,0)).x();route_x=deck.editor.route.mapTo(deck.editor,QPoint(0,0)).x()

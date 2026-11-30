@@ -2,7 +2,8 @@
 from uuid import uuid4
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QFormLayout,QLabel,
-    QPushButton,QComboBox,QPlainTextEdit,QFrame,QScrollArea,QWidget)
+    QPushButton,QPlainTextEdit,QFrame,QScrollArea,QWidget)
+from ui.controls import WheelSafeComboBox as QComboBox
 from core.config import LANGUAGE_LABELS
 from core.translation_compare import SAMPLES
 from ui.theme import style_for

@@ -53,6 +53,9 @@ class GrammAIApp:
         self._benchmark_active = False
         self._overlay = SubtitleOverlay(self._events, config)
         self._panel = ControlPanel(config, self._events,replays=self._pipeline.replays)
+        from core.reminders import PracticeReminders
+        from core.windows_notifications import WindowsNotifications
+        self._reminders=PracticeReminders(config,self._events,self._phrasebook,WindowsNotifications(),combined=True)
         from core.live_review import LiveReview
         self._live_review=LiveReview(config,self._events,self._analysis,self._panel._history,lambda:self._pipeline.inference_requested)
         self._preference_timer = QTimer()
@@ -79,9 +82,10 @@ class GrammAIApp:
         self._pipeline.inference_failed.connect(self._inference_failed)
         self._events.state_changed.emit(config.snapshot())
 
-    def show(self) -> None:
-        self._panel.show()
+    def show(self,tray=False) -> None:
+        if not tray or not self._panel._tray.isVisible():self._panel.show()
         self._pipeline.start_capture()
+        self._reminders.start()
 
     def start_on(self) -> None:
         self._panel.set_subtitles_on(True)
@@ -192,6 +196,7 @@ class GrammAIApp:
     def shutdown(self) -> None:
         from ui.model_setup import cancel_jobs
         cancel_jobs()
+        self._reminders.close()
         self._live_review.close()
         if self._phrase_dialog is not None:
             self._phrase_dialog.close()
@@ -239,6 +244,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         help="faster-whisper model size (tiny, base, small, …).",
     )
     parser.add_argument("--start-on", action="store_true")
+    parser.add_argument("--tray",action="store_true",help=argparse.SUPPRESS)
+    parser.add_argument("--practice",action="store_true",help=argparse.SUPPRESS)
+    parser.add_argument("--activation-uri",default="",help=argparse.SUPPRESS)
     parser.add_argument('--smoke-test',action='store_true',help=argparse.SUPPRESS)
     parser.add_argument('--smoke-report',default=None,help=argparse.SUPPRESS)
     parser.add_argument('--verify-models',action='store_true',help=argparse.SUPPRESS)
@@ -251,6 +259,9 @@ def main() -> int:
     if args.target:
         config.target_language = TargetLanguage(args.target)
 
+    if sys.platform=='win32':
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('GrammAI.Desktop')
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
     app.setApplicationName("GrammAI")
@@ -265,7 +276,8 @@ def main() -> int:
     from core.desktop import SingleInstance,configure_logging
     configure_logging()
     instance=SingleInstance()
-    if not instance.acquire():
+    practice=args.practice or args.activation_uri.rstrip('/')=='grammai://practice'
+    if not instance.acquire('practice' if practice else 'activate'):
         return 0
     # Recover only an absent deck. A deliberately cleared [] deck stays cleared.
     from core.preferences import data_dir
@@ -289,10 +301,11 @@ def main() -> int:
         setup=SetupDialog(config);setup.setStyleSheet(style_for(config.theme))
         if setup.exec()!=setup.DialogCode.Accepted:return 0
     window = GrammAIApp(config)
-    instance.on_activate(window._panel.reveal)
+    instance.on_activate(window._panel.reveal,window._panel.open_daily_practice)
     if args.model:
         config.model_size = args.model
-    window.show()
+    window.show(tray=args.tray and not practice)
+    if practice:QTimer.singleShot(0,window._panel.open_daily_practice)
     if args.start_on:
         window.start_on()
     return app.exec()

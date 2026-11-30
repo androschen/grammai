@@ -68,7 +68,7 @@ class PhraseExplanationTests(unittest.TestCase):
         from ui.phrase_explain import PhraseExplanationDialog
         events=EventBus();service=AnalysisService(events=events)
         with patch.object(service,'explain') as request:
-            dialog=PhraseExplanationDialog(AppConfig(),events,service,PAYLOAD,Mock())
+            dialog=PhraseExplanationDialog(AppConfig(),events,service,PAYLOAD,Mock(items=Mock(return_value=[])))
             dialog.reject();QTest.qWait(10)
             request.assert_not_called()
         service.shutdown();service.timer.stop()
@@ -125,11 +125,11 @@ class LearningDeckTests(unittest.TestCase):
         dialog._save();self.assertEqual(len(self.book.items()),1)
         dialog.reject()
 
-    def test_practice_requires_reveal_and_limits_session_to_ten(self):
+    def test_practice_requires_reveal_and_respects_configured_review_limit(self):
         for index in range(12):
             self.book.save(SubtitleUpdate('', 'meaning '+str(index),'sentence '+str(index),source_language='en',target_language='id'),reviewed=True)
-        dialog=LearningDeckDialog(AppConfig(),self.book)
-        dialog.start_review();self.assertEqual(len(dialog.queue),10)
+        dialog=LearningDeckDialog(AppConfig(practice_reviews_per_session=7),self.book)
+        dialog.start_review();self.assertEqual(len(dialog.queue),3)
         dialog.grade(True);self.assertEqual(dialog.index,0)
         dialog.reveal_answer();dialog.grade(True);self.assertEqual(dialog.index,1)
         self.assertTrue(dialog.answer.isHidden());self.assertFalse(dialog.again.isEnabled())

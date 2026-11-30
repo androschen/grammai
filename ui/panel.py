@@ -1,8 +1,9 @@
 """Task-focused main window: choose audio/languages, start, read subtitles."""
 from PySide6.QtCore import Qt, Slot, QEvent, QTimer
 from PySide6.QtGui import QAction, QCloseEvent, QIcon, QPixmap, QPainter, QColor
-from PySide6.QtWidgets import (QApplication,QCheckBox,QComboBox,QFrame,QHBoxLayout,
+from PySide6.QtWidgets import (QApplication,QCheckBox,QFrame,QHBoxLayout,
     QLabel,QMenu,QPushButton,QScrollArea,QSplitter,QSystemTrayIcon,QVBoxLayout,QWidget,QStackedWidget,QButtonGroup)
+from ui.controls import WheelSafeComboBox as QComboBox
 from audio.capture import list_audio_sources
 from core.config import LANGUAGE_LABELS,SOURCE_LANGUAGE_LABELS,TargetLanguage
 from core.history import SessionHistory
@@ -68,6 +69,11 @@ class ControlPanel(QWidget):
         self._nav_conversation.clicked.connect(lambda:self._show_page('conversation'));nav.addWidget(self._nav_conversation)
         self._nav_deck=icon_button('bookmark','Learning deck',self);self._nav_deck.setCheckable(True);self._nav_deck.clicked.connect(self._open_phrasebook);nav.addWidget(self._nav_deck)
         self._navigation=QButtonGroup(self);self._navigation.setExclusive(True);self._navigation.addButton(self._nav_conversation);self._navigation.addButton(self._nav_deck)
+        self._nav_practice = icon_button('study', 'Practice', self)
+        self._nav_practice.setCheckable(True)
+        self._nav_practice.clicked.connect(lambda: self._show_page('practice'))
+        nav.addWidget(self._nav_practice)
+        self._navigation.addButton(self._nav_practice)
         nav.addStretch()
         self._nav_resources=icon_button('chart','Resources',self);self._nav_resources.setCheckable(True);self._nav_resources.clicked.connect(lambda:self._show_page('resources'));nav.insertWidget(nav.count()-1,self._nav_resources);self._navigation.addButton(self._nav_resources)
         self._nav_settings=icon_button('settings','Settings',self);self._nav_settings.setCheckable(True);self._nav_settings.clicked.connect(lambda:self._open_settings(None));nav.addWidget(self._nav_settings);self._navigation.addButton(self._nav_settings)
@@ -175,6 +181,7 @@ class ControlPanel(QWidget):
         dialog.finished.connect(lambda result:self._close_details(dialog))
         self._details_host.show()
         dialog.show();self._adapt_workspace()
+        self._history_panel.pause_follow()
         self._history_panel.select_sentence(dialog.subtitle.uid)
         screen=self.screen().availableGeometry()
         self._workspace.setSizes([max(320,self.width()-460),420])
@@ -295,17 +302,43 @@ class ControlPanel(QWidget):
             for card in self._history_panel.findChildren(HistoryCard):
                 if card.subtitle.uid==update.uid:card.subtitle=update
 
+    def open_practice(self):
+        self.reveal();self._show_page('practice');deck=self._deck_page
+        if not (deck.started and deck.index<len(deck.queue)):
+            deck.practice_language.setCurrentIndex(0);deck.start_review(limit=5,topic_key='all')
+        deck.tabs.setCurrentWidget(deck.practice_page)
+        if deck.started and deck.index < len(deck.queue):
+            deck.practice_stack.setCurrentWidget(deck.practice_session)
+
+    def open_daily_practice(self):
+        self.reveal()
+        self._show_page('practice')
+        self._deck_page._open_studio()
+
     def _open_phrasebook(self):
         self._show_page('deck')
 
     def _show_page(self,page,settings_page=None):
         if self._active_page=='settings' and page!='settings' and self._settings_page:self._settings_page.suspend()
-        if page=='deck':
+        if page in ('deck', 'practice'):
             if self._deck_page is None:
                 from core.phrasebook import Phrasebook
                 from ui.deck import LearningDeckPage
                 self._deck_page=LearningDeckPage(self._config,Phrasebook(),self,events=self._events,service=getattr(self._events,'analysis_service',None));self._pages.addWidget(self._deck_page)
+                self._deck_page._open_studio()
+                self._deck_page.dictionary.practice_requested.connect(lambda _: self._show_page('practice'))
             self._deck_page.activate();target=self._deck_page
+            target.tabs.tabBar().setVisible(page == 'deck')
+            practice_index = target.tabs.indexOf(target.practice_page)
+            if page == 'practice':
+                target.tabs.setTabVisible(practice_index, True)
+                target.tabs.setCurrentWidget(target.practice_page)
+                if target.practice_stack.currentWidget() is target.practice_studio and not target.practice_studio.target:
+                    target.practice_studio.home()
+            else:
+                if target.tabs.currentWidget() is target.practice_page:
+                    target.tabs.setCurrentWidget(target.cards_page)
+                target.tabs.setTabVisible(practice_index, False)
         elif page=='settings':
             if self._settings_page is None:
                 from ui.settings import SettingsPage
@@ -319,8 +352,8 @@ class ControlPanel(QWidget):
         else:
             page='conversation';target=self._workspace;self._history_panel._schedule_follow()
         self._pages.setCurrentWidget(target);self._session_host.setVisible(page=='conversation')
-        self._active_page=page;self._page_title.setText({'conversation':'Conversation','deck':'Learning deck','settings':'Settings','resources':'Resources'}[page])
-        for key,button in (('conversation',self._nav_conversation),('deck',self._nav_deck),('settings',self._nav_settings),('resources',self._nav_resources)):button.setChecked(page==key)
+        self._active_page=page;self._page_title.setText({'conversation':'Conversation','deck':'Learning deck','practice':'Practice','settings':'Settings','resources':'Resources'}[page])
+        for key,button in (('conversation',self._nav_conversation),('deck',self._nav_deck),('practice',self._nav_practice),('settings',self._nav_settings),('resources',self._nav_resources)):button.setChecked(page==key)
         self._adapt_workspace();self._refresh_status_line()
 
     def _adapt_workspace(self):

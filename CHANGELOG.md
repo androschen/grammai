@@ -1,6 +1,147 @@
 # Changelog
 
+## 0.32.3
+
+- Rotate Today through the Mandarin conversation goals before repeating one.
+
+## 0.32.2
+
+- Prioritize newly saved Mandarin cards in Today and rotate through the deck before repeating cards.
+- Keep explicitly selected speech languages authoritative when routing translations.
+
+## 0.32.1
+
+- Rename the saved-card creation button and dialog to Add Card.
+
+## 0.32.0
+
+- Add cards from pasted Hanzi with pinyin, an editable Indonesian meaning, and a local AI word breakdown.
+- Keep the conversation finish controls visible while scrolling.
+
+## 0.31.1
+
+- Make the final conversation step resumable from Today and show when the attempt is saved.
+- Keep the reply in place after a failed save and provide a retry action.
+- Judge the current reply against the current situation and show an explicit local AI verdict.
+
+## 0.31.0
+
+- Combine saved Mandarin cards and a conversation attempt in Practice Today.
+- Resume daily progress and see streak milestones and the next conversation review.
+
+## 0.30.1
+
+- Show tone-marked pinyin alongside Hanzi in Today’s practice and the Chinese communication path.
+
+## 0.30.0
+
+- Start an authored Mandarin exercise from Practice Today with English controls and Indonesian guidance.
+- Recall due expressions in a different situation before revealing the answer. Finish by typing and report the help you used to see your next review date.
+- Keep saved-card speaking, the standalone Chinese path, and card reviews available from Today.
+
+## 0.29.4
+
+- Keep the studied expression visible during guided speaking, with the reply situation labeled separately.
+- Preserve the exercise through recording; recall practice still hides answer hints.
+
+## 0.29.3
+
+- Show daily progress, streaks, and reminder status only on Practice Today.
+- Start or resume a review directly from the topic deck list.
+
+## 0.29.2
+
+- Keep speaking lessons playable when generated word notes are missing, too long, or invalid.
+- Use the saved sentence and translation for speaking practice if lesson generation fails.
+
+## 0.29.1
+
+- Keep long speaking feedback and practice controls accessible by scrolling.
+- Clear feedback when the checked reply is edited and prompt for a complete request when a Chinese path reply is only one character.
+
+## 0.29.0
+
+- Add a small Chinese conversation path with Indonesian guidance: ask for repetition, slower speech, and word meanings.
+- Practise two different situations, with optional local AI feedback and learner-reported support use.
+- Revisit goals after one or three days, keeping speaking records separate from saved-card grades. Lessons work without AI generation; Windows Chinese voices enable listening.
+
+## 0.28.0
+
+- Teach saved expressions before speaking, with word chunks, meanings, usage and Chinese/Thai readings.
+- Add guided sentence starters, editable transcript confirmation, native-language feedback and later recall with teaching always available.
+
+## 0.27.1
+
+- Use compact speaking controls with microphone, stop, hint, example, next and done icons and accessible tooltips.
+
+## 0.27.0
+
+- Add local speaking situations with varied daily tasks, optional hints and editable spoken replies.
+- Add microphone level feedback, early Stop recording, short transitions and another-situation practice.
+
 Versions 0.7.2–0.9.7 below describe local desktop builds first published together in v0.9.8.
+
+## 0.26.1
+
+- Refine Practice typography, spacing and reading surfaces across Today, Speak and card review.
+- Put reply controls before the sample-answer action and enable feedback once a reply has been entered.
+
+## 0.26.0
+
+- Put a saved expression, its meaning and speaking actions at the center of Practice → Today, with progress and review topics alongside.
+- Open the existing sentence detail panel by clicking transcript text. Hold the reading position and use Jump to live to resume following the transcript.
+
+## 0.25.0
+
+- Give Practice its own sidebar destination, with Today, Speak and Review cards.
+- Practice one reply or a short set drawn from reviewed saved expressions.
+- Record a reply locally, edit the transcript, and request feedback from the local learning model. Typed replies and pronunciation playback are also available.
+
+## 0.23.0 (local build)
+
+- Show daily unique-card progress, new/review totals, weekly goal markers and a goal-based streak inside Practice, with a compact strip during sessions.
+- Add a configurable daily goal and optional reminder suppression after completing it; stop suppressing a reminder after just one review.
+- Show reminder eligibility and Windows delivery status, and distinguish failed attempts from successful delivery.
+- Persist daily records independently of cards, deduplicate repeated ratings, and recover interrupted writes from saved review receipts. Start tracking without inventing old history.
+
+## 0.22.0 (local build)
+
+- Add topic decks inside Practice with a configurable daily mix of new cards and due reviews; preserve Reveal, Again, Remembered and Skip.
+- Prepare five local AI sentence drafts on demand, with meanings and word breakdowns, and review/edit selected drafts before saving. Skip duplicates and label generated examples clearly.
+- Categorize existing cards without changing notes, recordings or due dates. Keep legacy cards in My conversations.
+- Share the daily new-card allowance across topics and languages, persist introductions across restarts, and expose practice limits under Settings → Learning.
+
+## 0.21.0 (local build)
+
+- Add opt-in daily practice reminders under Settings → Learning, with a local reminder time and native Windows test notification.
+- Send at most once daily when cards are due, skip days already practiced, and expire missed reminder times after 15 minutes. Keep reminder state across restarts.
+- Open a five-card due session from the notification without changing live transcription or resetting practice already in progress.
+- Add optional Start with Windows in the tray, notification identity/protocol registration and uninstall cleanup. Keep startup and reminders off by default.
+
+## 0.20.1 (local build)
+
+- Populate Dictionary automatically from saved word breakdowns, with contextual meanings, pronunciation, reasons, original sentences and linked recordings. Browsing makes no model requests or new cards.
+- Combine repeated words and meanings across sentence cards; retain separate senses and prefer explicitly saved word notes/schedules.
+- Add individual suggested words to practice on demand, keeping sentence cards and their review schedules unchanged.
+
+## 0.20.0 (local build)
+
+- Add a personal Dictionary inside Learning deck, grouping saved expressions by language and meaning with pronunciation, notes, saved dates and real conversation examples.
+- Add examples to an existing meaning without changing its definition or practice schedule; keep different meanings separate and retain all legacy cards without migration.
+- Select words in saved sentences and word breakdowns to prepare cards using the existing local learning assistant. Browse without starting inference.
+- Reuse original saved recordings and include every linked example in storage accounting, cleanup protection and deck ZIP backups.
+- Practice dictionary meanings with additional examples after Reveal, and keep unsaved dictionary notes when navigating.
+
+## 0.19.1 (local build)
+
+- Prevent mouse-wheel changes on closed dropdowns across Settings, model profiles, audio/language controls, deck filters, replay speed and setup. Open dropdown lists remain scrollable and keyboard selection still works.
+
+## 0.19.0 (local build)
+
+- Assign installed speech models separately to Chinese, Thai, English, Indonesian and Auto / mixed, with optional language profiles and no automatic downloads.
+- Keep one speech model active, finish the current utterance before switching, and show actual model/backend telemetry and a reason when a missing profile uses the shared fallback.
+- Preserve existing selections by default, validate saved assignments, protect referenced models from removal, and keep inactive-language edits from restarting live inference.
+- Apply the source-language assignment to audio rechecks and selected-model compatibility tests while retaining shared translation and learning settings.
 
 ## 0.18.0
 
@@ -246,3 +387,9 @@ Versions 0.7.2–0.9.7 below describe local desktop builds first published toget
 - Existing local model presence is checked. GPU inference was not rebenchmarked for this UI release.
 
 This release consolidates the unpublished 0.3.x–0.7.0 development updates since the previous GitHub snapshot. Model weights and personal runtime data are not included.
+# 0.24.0 — Practice variety
+
+- Previously unpracticed conversation cards now use the new-card allowance, alongside generated sentences.
+- Topic decks cover food/shopping, travel, work/study, everyday conversation, and feelings/relationships. Organize cards explicitly uses the local assistant; categories remain editable and manual assignments are preserved.
+- Extra practice and Keep practicing allow further batches beyond the daily new-card target. Batches avoid cards already selected during the current deck visit.
+- All-topic new-card selection rotates categories. Existing review dates, notes, recordings, and saved content remain intact.

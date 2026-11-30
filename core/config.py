@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 
 from core.events import AppState
@@ -90,6 +90,8 @@ class AppConfig:
     translation_beam_size: int = 2
     processing_mode: str = "legacy"  # preserve existing installations until explicitly changed
     speech_model_id: str = "external"
+    speech_profiles_enabled: bool = False
+    speech_language_models: dict[str, str] = field(default_factory=dict)
     learning_model_id: str = "external"
     translation_model_id: str = "external"
     gpu_device: str = ""
@@ -98,6 +100,13 @@ class AppConfig:
     vulkan_executable: str = ""
     vulkan_model: str = ""
     saved_audio_limit_mb: int = 250
+    practice_daily_goal: int = 5
+    practice_reminder_skip_completed: bool = True
+    practice_new_per_day: int = 3
+    practice_reviews_per_session: int = 7
+    practice_reminder_enabled: bool = False
+    practice_reminder_time: str = "20:00"
+    start_with_windows: bool = False
     theme: str = "dark"
     show_overlay: bool = True
     show_pronunciation: bool = True
@@ -164,7 +173,9 @@ class AppConfig:
                            self.speech_detection,self.speech_max_seconds,self.speech_silence_seconds,
                            self.speech_overlap_seconds,self.speech_prompt,self.translation_mode,self.refinement_enabled,self.refinement_destination,
                            self.analysis_executable,self.analysis_gguf,self.analysis_context_tokens,
-                           self.analysis_context_sentences,self.processing_mode,self.speech_model_id,self.learning_model_id,self.translation_model_id,self.gpu_device),
+                           self.analysis_context_sentences,self.processing_mode,self.speech_model_id,self.learning_model_id,self.translation_model_id,self.gpu_device,
+                           self.speech_profiles_enabled,
+                           self.speech_language_models.get(self.source_language if self.source_language in ('zh','th','en','id') else 'auto') if self.speech_profiles_enabled else None),
         )
 
     @property

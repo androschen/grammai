@@ -1,7 +1,7 @@
 ﻿"""Small painted controls; no animation timers or extra UI dependencies."""
-from PySide6.QtCore import QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QPainter, QPen, QPalette
-from PySide6.QtWidgets import QCheckBox
+from PySide6.QtCore import QRectF, QSize, Qt, QPointF
+from PySide6.QtGui import QColor, QPainter, QPen, QPalette, QWheelEvent
+from PySide6.QtWidgets import QCheckBox, QComboBox, QAbstractScrollArea, QApplication
 
 
 class ToggleSwitch(QCheckBox):
@@ -36,3 +36,30 @@ class ToggleSwitch(QCheckBox):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor('#9ce9c0'),1))
             painter.drawRoundedRect(track.adjusted(-1,-2,2,2),12,12)
+
+
+class WheelSafeComboBox(QComboBox):
+    """Require an opened popup or keyboard action to change a dropdown value."""
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+    def wheelEvent(self, event):
+        if self.view().isVisible():
+            super().wheelEvent(event)
+        else:
+            # Forward pixel/angle deltas intact: merely ignoring the event can
+            # leave a dead scroll spot over a focused combo on Windows.
+            parent = self.parentWidget()
+            while parent is not None:
+                if isinstance(parent, QAbstractScrollArea):
+                    viewport = parent.viewport()
+                    position = viewport.mapFromGlobal(event.globalPosition().toPoint())
+                    forwarded = QWheelEvent(QPointF(position), event.globalPosition(),
+                        event.pixelDelta(), event.angleDelta(), event.buttons(),
+                        event.modifiers(), event.phase(), event.inverted())
+                    QApplication.sendEvent(viewport, forwarded)
+                    event.setAccepted(forwarded.isAccepted())
+                    return
+                parent = parent.parentWidget()
+            event.ignore()

@@ -31,7 +31,7 @@ def main():
     # Desktop-agent media tools add unrelated DLL directories to PATH. Do not
     # collect their private Windows C runtimes into the application bundle.
     env['PATH']=os.pathsep.join(part for part in env.get('PATH','').split(os.pathsep)
-        if 'codex-runtimes' not in part.lower())
+        if not any(marker in part.lower() for marker in ('codex-runtimes', 'openai.codexprimaryruntime')))
     # Optional NLP modules may otherwise attempt downloads during hook discovery.
     env['HF_HUB_OFFLINE']='1'
     env['PYTHAINLP_OFFLINE']='1'

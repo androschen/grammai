@@ -2,7 +2,8 @@
 from dataclasses import replace
 from PySide6.QtCore import Qt, QTimer, QSignalBlocker
 from PySide6.QtGui import QColor,QLinearGradient,QPainter
-from PySide6.QtWidgets import QWidget,QVBoxLayout,QHBoxLayout,QFormLayout,QLabel,QSlider,QComboBox,QCheckBox,QSpinBox,QPushButton
+from PySide6.QtWidgets import QWidget,QVBoxLayout,QHBoxLayout,QFormLayout,QLabel,QSlider,QCheckBox,QSpinBox,QPushButton
+from ui.controls import WheelSafeComboBox as QComboBox
 from core.events import EventBus,SubtitleUpdate
 from ui.overlay import SubtitleOverlay
 

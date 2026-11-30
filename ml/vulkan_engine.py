@@ -84,6 +84,7 @@ class VulkanWhisper:
         for name, value in {"response_format": "verbose_json", "language": language or "auto",
                             "prompt": self.config.speech_prompt,
                             "translate": "true" if translate else "false", "temperature": "0.0",
+                            "detect_language": "false",
                             "token_timestamps": "false", "no_language_probabilities": "false" if allowed_languages else "true"}.items():
             parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode())
         parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="audio.wav"\r\nContent-Type: audio/wav\r\n\r\n'.encode() + wav.getvalue() + b'\r\n')

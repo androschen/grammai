@@ -55,3 +55,9 @@ model-locations.json
 # Private model-management records
 components.json
 components.json.*
+
+# Private daily reminder state
+practice-reminder.json*
+
+# Private daily learning progress
+practice-progress.json*

@@ -147,9 +147,9 @@ class LocalAnalysisRuntime:
         from ml.context_analysis import parse_response, ANALYSIS_SCHEMA
         return parse_response(self._complete_raw(body,ANALYSIS_SCHEMA,cancelled,.3))
 
-    def complete_json(self,body,schema,cancelled=lambda:False):
+    def complete_json(self,body,schema,cancelled=lambda:False,temperature=0.):
         """Bounded schema output for local tasks other than contextual analysis."""
-        raw=self._complete_raw(body,schema,cancelled,0.)
+        raw=self._complete_raw(body,schema,cancelled,max(0.,min(1.,float(temperature))))
         try:
             envelope=json.loads(raw)
             choice=envelope['choices'][0]

@@ -25,9 +25,26 @@ class LineIcon(QIconEngine):
             else:p.drawRoundedRect(QRectF(2,4,20,15),2,2)
             p.setBrush(Qt.BrushStyle.NoBrush)
             for x in (5,13):p.drawArc(QRectF(x,8,6,7),45*16,270*16)
+        elif n=='mic':
+            p.drawRoundedRect(QRectF(9,3,6,12),3,3)
+            p.drawArc(QRectF(6,7,12,12),180*16,180*16)
+            line(12,19,12,22);line(8,22,16,22)
+        elif n=='lightbulb':
+            p.drawArc(QRectF(6,2,12,13),-35*16,250*16)
+            line(7,12,9,16);line(17,12,15,16);line(9,16,15,16);line(9,19,15,19);line(10,22,14,22)
+        elif n=='practice':
+            for x, top, bottom in ((3,10,14),(7.5,6,18),(12,3,21),(16.5,7,17),(21,10,14)):
+                line(x,top,x,bottom)
+        elif n=='study':
+            from PySide6.QtGui import QPolygonF
+            p.drawPolygon(QPolygonF([QPointF(x,y) for x,y in ((2,9),(12,4),(22,9),(12,14))]))
+            p.drawPolyline(QPolygonF([QPointF(x,y) for x,y in ((6,11),(6,16),(12,19),(18,16),(18,11))]))
+            line(22,9,22,16)
         elif n=='speaker':
             for segment in ((3,9,7,9),(7,9,12,5),(12,5,12,19),(12,19,7,15),(7,15,3,15),(3,15,3,9)):line(*segment)
             p.drawArc(QRectF(10,7,9,10),-65*16,130*16);p.drawArc(QRectF(9,3,14,18),-60*16,120*16)
+        elif n=='bell':
+            p.drawArc(QRectF(6,3,12,14),0,180*16);line(6,10,6,16);line(18,10,18,16);line(4,17,20,17);p.drawArc(QRectF(9,17,6,5),180*16,180*16)
         elif n=='refresh':
             p.drawArc(QRectF(4,4,16,16),35*16,290*16);line(19,3,20,8);line(20,8,15,8)
         elif n=='sliders':
@@ -37,6 +54,8 @@ class LineIcon(QIconEngine):
             line(12,3,12,15);line(7,10,12,15);line(12,15,17,10);line(4,16,4,21);line(4,21,20,21);line(20,21,20,16)
         elif n=='check':
             line(5,12,10,17);line(10,17,20,6)
+        elif n=='plus':
+            line(5,12,19,12);line(12,5,12,19)
         elif n=='shield-check':
             from PySide6.QtGui import QPainterPath
             path=QPainterPath();path.moveTo(12,3);path.lineTo(20,6);path.lineTo(19,14);path.quadTo(17,19,12,22);path.quadTo(7,19,5,14);path.lineTo(4,6);path.closeSubpath();p.drawPath(path)
@@ -60,8 +79,15 @@ class LineIcon(QIconEngine):
         elif n=='overlay':p.drawRoundedRect(QRectF(3,5,18,14),2,2);line(7,14,17,14);line(9,17,15,17)
         elif n=='audio':p.drawArc(QRectF(4,3,16,17),0,180*16)
         elif n=='settings':
-            p.drawEllipse(QRectF(5,5,14,14));p.drawEllipse(QRectF(9,9,6,6))
-            for a,b,c,d in [(12,2,12,5),(12,19,12,22),(2,12,5,12),(19,12,22,12)]:line(a,b,c,d)
+            from math import cos, radians, sin
+            from PySide6.QtGui import QPolygonF
+            points = []
+            for tooth in range(8):
+                for offset, radius in ((-21,8),(-11,8),(-9,10.5),(9,10.5),(11,8),(21,8)):
+                    angle = radians(tooth * 45 + offset)
+                    points.append(QPointF(12 + radius * cos(angle), 12 + radius * sin(angle)))
+            p.drawPolygon(QPolygonF(points))
+            p.drawEllipse(QRectF(8.5,8.5,7,7))
         elif n=='appearance':p.drawEllipse(QRectF(4,4,16,16))
         elif n=='search':p.drawEllipse(QRectF(4,4,12,12))
         p.restore()

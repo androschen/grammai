@@ -180,7 +180,7 @@ class WhisperEngine:
         if not native:
             return None
 
-        source = whisper_to_short_code(source_lang, native)
+        source = self._source_hint() or whisper_to_short_code(source_lang, native)
         if not self._config.translation_enabled:
             return SubtitleUpdate(phonetics=phonetics_auto(native),target_text=native,
                 native_text=native,translation_status='transcribed',
@@ -247,7 +247,9 @@ class WhisperEngine:
         if self._vulkan is not None:
             if allowed:
                 return self._vulkan.transcribe(audio, None, task == "translate", allowed_languages=allowed)
-            return self._vulkan.transcribe(audio, self._source_hint(), task == "translate")
+            hint = self._source_hint()
+            text, language = self._vulkan.transcribe(audio, hint, task == "translate")
+            return text, hint or language
         if self._model is None:
             raise RuntimeError("Whisper model is not loaded.")
         segments, info = self._model.transcribe(
@@ -272,7 +274,7 @@ class WhisperEngine:
                 initial_prompt=self._config.speech_prompt or None,
             )
         text = " ".join(segment.text.strip() for segment in segments).strip()
-        language = getattr(info, "language", None)
+        language = self._source_hint() or getattr(info, "language", None)
         return text, language
 
     def _source_hint(self) -> str | None:
