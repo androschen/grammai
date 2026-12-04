@@ -2,12 +2,12 @@
 
 ## Install and launch
 
-Run `dist/GrammAI-Setup-0.23.0.exe`. This per-user installer creates a Start menu
+Download and run `GrammAI-Setup-<version>.exe` from the [latest release](https://github.com/androschen/grammai/releases/latest). This per-user installer creates a Start menu
 entry, an optional desktop shortcut, and an uninstaller. No administrator rights,
 Python installation, terminal, or repository checkout are needed to run the app.
 This release is unsigned; Windows can identify the publisher as unknown.
 
-Alternatively, extract `dist/GrammAI-Portable-0.23.0.zip`, keep the entire
+Alternatively, download and extract `GrammAI-Portable-<version>.zip`, keep the entire
 extracted `GrammAI` directory together, and launch `GrammAI.exe`. Its `_internal` directory contains the bundled runtime and DLLs.
 Copying only the exe will not work.
 
@@ -81,7 +81,7 @@ capture, click-through overlay behavior and hardware drivers on a clean PC.
 
 ## Release versioning
 
-The current release is **0.13.0**, tagged **v0.13.0** in Git. Version values are synchronized in `core/version.py`, `packaging/version.txt`, and `packaging/installer.iss`. Build the installer and portable archive with `python -m scripts.build_windows --installer`. These generated binaries and model weights are not committed to the repository. See `CHANGELOG.md` for release notes.
+Version values are synchronized in `core/version.py`, `packaging/version.txt`, and `packaging/installer.iss`. Build the installer and portable archive with `python -m scripts.build_windows --installer`. These generated binaries and model weights are not committed to the repository. See `CHANGELOG.md` for release notes.
 
 ## Modular setup (local builds from 0.14.0)
 
